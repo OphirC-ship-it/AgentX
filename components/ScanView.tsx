@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { E2EPanel } from "@/components/E2EPanel";
 import { ScoreGauge, StatusBadge } from "@/components/ScoreGauge";
+import { cacheFullScan, readCachedScan } from "@/lib/scan-cache";
 import type { AgentReport, ScanRecord, SubScores, TeaserScan } from "@/lib/types";
 
 type ScanPayload = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
@@ -16,15 +17,53 @@ export function ScanView({ id }: { id: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/scan/${id}`)
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not load scan.");
-        if (!cancelled) setScan(data as ScanPayload);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load scan.");
-      });
+
+    async function loadScan() {
+      const cached = readCachedScan(id);
+      const token = cached?.scanToken;
+      let response = await fetch(`/api/scan/${id}`);
+      if (!response.ok && token) {
+        response = await fetch(`/api/scan/${id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scanToken: token }),
+        });
+      } else if (response.ok && status === "authenticated" && token) {
+        const current = (await response.clone().json()) as ScanPayload;
+        if (current.locked) {
+          response = await fetch(`/api/scan/${id}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scanToken: token }),
+          });
+        }
+      }
+      const data = (await response.json()) as ScanPayload & { error?: string };
+      if (!response.ok) {
+        if (cached?.full && status === "authenticated") {
+          if (!cancelled) setScan(cached.full);
+          return;
+        }
+        if (cached?.teaser) {
+          if (!cancelled) setScan(cached.teaser);
+          return;
+        }
+        throw new Error(data.error || "Could not load scan.");
+      }
+      if (!cancelled) {
+        setScan(data);
+        setError(null);
+        if (data.locked === false) {
+          cacheFullScan(id, data);
+        }
+      }
+    }
+
+    loadScan().catch((err: unknown) => {
+      if (!cancelled) {
+        setError(err instanceof Error ? err.message : "Could not load scan.");
+      }
+    });
     return () => {
       cancelled = true;
     };

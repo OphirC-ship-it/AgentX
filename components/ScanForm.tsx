@@ -2,6 +2,8 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { cacheScan } from "@/lib/scan-cache";
+import type { TeaserScan } from "@/lib/types";
 
 export function ScanForm() {
   const router = useRouter();
@@ -19,10 +21,27 @@ export function ScanForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
       });
-      const data = (await response.json()) as { id?: string; error?: string };
-      if (!response.ok || !data.id) {
+      const data = (await response.json()) as TeaserScan & { id?: string; error?: string; scanToken?: string };
+      if (!response.ok || !data.id || !data.scanToken) {
         throw new Error(data.error || "Scan failed.");
       }
+      cacheScan({
+        id: data.id,
+        scanToken: data.scanToken,
+        teaser: {
+          id: data.id,
+          url: data.url,
+          createdAt: data.createdAt,
+          latencyMs: data.latencyMs,
+          status: data.status,
+          error: data.error,
+          overallScore: data.overallScore,
+          subScores: data.subScores,
+          highlights: data.highlights,
+          agents: data.agents,
+          locked: true,
+        },
+      });
       router.push(`/scan/${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed.");

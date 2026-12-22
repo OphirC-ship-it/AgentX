@@ -25,8 +25,7 @@ export async function POST(request: Request) {
   let url = body.url;
   if (body.scanId) {
     const scan = await getScan(body.scanId);
-    if (!scan) return Response.json({ error: "Scan not found." }, { status: 404 });
-    url = scan.url;
+    if (scan) url = scan.url;
   }
   if (!url) {
     return Response.json({ error: "A URL or scanId is required." }, { status: 400 });
@@ -57,7 +56,11 @@ export async function POST(request: Request) {
       userEmail: session.user.email ?? null,
       scanId: body.scanId ?? null,
     });
-    await saveE2E(run);
+    try {
+      await saveE2E(run);
+    } catch {
+      // The run result is returned to the client even if this instance cannot persist it.
+    }
     return Response.json({ ...run, quota });
   } catch {
     return Response.json(

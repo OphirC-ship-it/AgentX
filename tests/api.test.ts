@@ -11,10 +11,29 @@ vi.mock("@/lib/analyzer", () => ({
   analyzeUrl: vi.fn(async (url: string) => fakeScan(url)),
 }));
 
+vi.mock("@/lib/e2e", () => ({
+  runE2EFlow: vi.fn(async (input: { url: string; flowId: string; userId: string; userEmail: string | null; scanId: string | null }) => ({
+    id: "e2e-test-1",
+    url: input.url,
+    flowId: input.flowId,
+    goal: null,
+    createdAt: new Date().toISOString(),
+    latencyMs: 10,
+    status: "ok",
+    verdict: "Works",
+    summary: "Reached the target page.",
+    error: null,
+    steps: [],
+    userId: input.userId,
+    userEmail: input.userEmail,
+    scanId: input.scanId,
+  })),
+}));
+
 import { auth } from "@/auth";
 import { GET as getAdmin } from "@/app/api/admin/overview/route";
 import { POST as postE2E } from "@/app/api/e2e/route";
-import { GET as getScan } from "@/app/api/scan/[id]/route";
+import { GET as getScan, POST as postScanToken } from "@/app/api/scan/[id]/route";
 import { POST as postScan } from "@/app/api/scan/route";
 
 function fakeScan(url: string): ScanRecord {
@@ -86,9 +105,10 @@ describe("API endpoints", () => {
       }),
     );
     expect(response.status).toBe(200);
-    const payload = (await response.json()) as { id: string; locked: boolean; overallScore: number };
+    const payload = (await response.json()) as { id: string; locked: boolean; overallScore: number; scanToken: string };
     expect(payload.locked).toBe(true);
     expect(payload.overallScore).toBe(81);
+    expect(payload.scanToken).toMatch(/^v1\./);
 
     const teaser = await getScan(new Request("http://localhost/api/scan/scan-test-1"), {
       params: Promise.resolve({ id: "scan-test-1" }),
@@ -124,5 +144,75 @@ describe("API endpoints", () => {
     const fullBody = (await full.json()) as { locked: boolean; agents: Array<{ recommendations: string[] }> };
     expect(fullBody.locked).toBe(false);
     expect(fullBody.agents[0]?.recommendations).toEqual([]);
+  });
+
+  it("recovers a scan from the encrypted token when the server store is empty", async () => {
+    const created = await postScan(
+      new Request("http://localhost/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: "https://example.com" }),
+      }),
+    );
+    const payload = (await created.json()) as { id: string; scanToken: string };
+    await resetStoreForTests();
+
+    const missing = await getScan(new Request("http://localhost/api/scan/scan-test-1"), {
+      params: Promise.resolve({ id: "scan-test-1" }),
+    });
+    expect(missing.status).toBe(404);
+
+    const recovered = await postScanToken(
+      new Request("http://localhost/api/scan/scan-test-1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scanToken: payload.scanToken }),
+      }),
+      { params: Promise.resolve({ id: "scan-test-1" }) },
+    );
+    expect(recovered.status).toBe(200);
+    const teaser = (await recovered.json()) as { locked: boolean; overallScore: number };
+    expect(teaser.locked).toBe(true);
+    expect(teaser.overallScore).toBe(81);
+
+    vi.mocked(auth).mockResolvedValue({
+      user: { id: "demo-user", email: "demo@agentx.local", name: "Demo User" },
+      expires: new Date(Date.now() + 60_000).toISOString(),
+    } as never);
+
+    const unlocked = await postScanToken(
+      new Request("http://localhost/api/scan/scan-test-1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scanToken: payload.scanToken }),
+      }),
+      { params: Promise.resolve({ id: "scan-test-1" }) },
+    );
+    const full = (await unlocked.json()) as { locked: boolean; agents: Array<{ recommendations: string[] }> };
+    expect(full.locked).toBe(false);
+    expect(full.agents[0]?.recommendations).toEqual([]);
+  });
+
+  it("runs E2E from the client URL when the scan is missing from the store", async () => {
+    vi.mocked(auth).mockResolvedValue({
+      user: { id: "demo-user", email: "demo@agentx.local", name: "Demo User" },
+      expires: new Date(Date.now() + 60_000).toISOString(),
+    } as never);
+
+    const response = await postE2E(
+      new Request("http://localhost/api/e2e", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scanId: "missing-scan",
+          url: "https://example.com",
+          flowId: "pricing",
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const payload = (await response.json()) as { url: string; scanId: string };
+    expect(payload.url).toBe("https://example.com");
+    expect(payload.scanId).toBe("missing-scan");
   });
 });

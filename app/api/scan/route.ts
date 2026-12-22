@@ -1,5 +1,6 @@
 import { analyzeUrl } from "@/lib/analyzer";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { sealScan } from "@/lib/scan-token";
 import { toTeaser } from "@/lib/scoring";
 import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import { saveScan } from "@/lib/store";
@@ -40,6 +41,14 @@ export async function POST(request: Request) {
     return Response.json({ error: scan.error }, { status: 400 });
   }
 
-  await saveScan(scan);
-  return Response.json(toTeaser(scan));
+  try {
+    await saveScan(scan);
+  } catch {
+    // Serverless instances do not share /tmp. The encrypted token below is the durable handoff.
+  }
+
+  return Response.json({
+    ...toTeaser(scan),
+    scanToken: sealScan(scan),
+  });
 }
