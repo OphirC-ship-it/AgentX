@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { buildBottomLine, buildDoDont, buildItTickets, buildPillars } from "@/lib/executive-report";
+import {
+  EXECUTIVE_JARGON,
+  buildAssistantGlance,
+  buildCapabilityCards,
+  buildDoDont,
+  buildExecutiveVerdict,
+  buildItTickets,
+  buildJourneyCheck,
+  buildPillars,
+  buildSafeToIgnore,
+  buildSpotlightActions,
+  executiveCopyBlob,
+  journeyHumanStatus,
+} from "@/lib/executive-report";
 import type { ScanRecord } from "@/lib/types";
 
 const scan: ScanRecord = {
@@ -25,6 +38,21 @@ const scan: ScanRecord = {
       blockedAt: null,
       recommendations: [],
       robots: { allowed: true, matchedRule: "Allow: /", crawlDelay: null, group: "wildcard", userAgent: "OAI-SearchBot" },
+      declaredPolicy: "Allowed",
+      observedHttp: { status: 200, blocked: false, challenge: false, bytes: 1000, matchesBaseline: true },
+    },
+    {
+      id: "chatgpt-user",
+      name: "ChatGPT-User",
+      vendor: "OpenAI",
+      userAgents: ["ChatGPT-User"],
+      status: "Works",
+      summary: "Open",
+      works: [],
+      fails: [],
+      blockedAt: null,
+      recommendations: [],
+      robots: { allowed: true, matchedRule: "Allow: /", crawlDelay: null, group: "wildcard", userAgent: "ChatGPT-User" },
       declaredPolicy: "Allowed",
       observedHttp: { status: 200, blocked: false, challenge: false, bytes: 1000, matchesBaseline: true },
     },
@@ -153,18 +181,25 @@ const scan: ScanRecord = {
 };
 
 describe("executive report builders", () => {
-  it("writes a CEO bottom line and reassures on training blocks", () => {
-    const bottom = buildBottomLine(scan);
-    expect(bottom.working.join(" ")).toMatch(/reach|navigable|readable/i);
-    expect(bottom.blocking.join(" ")).toMatch(/lead form/i);
-    const decision = buildDoDont(scan);
-    expect(decision.leave.join(" ")).toMatch(/training crawler/i);
+  it("writes a jargon-free CEO verdict, capabilities, and next actions", () => {
+    expect(buildExecutiveVerdict(scan)).toBe("AI assistants can read your site, but can't send you leads yet.");
+    const cards = buildCapabilityCards(scan);
+    expect(cards).toHaveLength(3);
+    expect(cards[2]).toMatchObject({ status: "Blocked", takeaway: "No online form" });
+    expect(buildSpotlightActions(scan)[0]?.title).toMatch(/contact form/i);
+    expect(buildSafeToIgnore(scan)).toMatch(/AI training blocks/);
+    expect(buildAssistantGlance(scan).map((card) => card.name)).toEqual(["ChatGPT", "Claude", "Perplexity", "Gemini"]);
+    expect(buildAssistantGlance(scan)[0]?.status).toBe("Can browse");
+    expect(journeyHumanStatus(scan.journey!.steps[0])).toBe("Smooth");
+    expect(buildJourneyCheck(scan.journey!.steps[0]).summary).not.toMatch(EXECUTIVE_JARGON);
+    expect(executiveCopyBlob(scan)).not.toMatch(EXECUTIVE_JARGON);
+    expect(buildDoDont(scan).leave.join(" ")).toMatch(/training/i);
     expect(buildPillars(scan)).toHaveLength(4);
     expect(buildItTickets(scan).some((ticket) => ticket.ticket.includes("Business impact"))).toBe(true);
   });
 
-  it("surfaces a TLS warning on the free preview bottom line", () => {
-    const bottom = buildBottomLine(
+  it("surfaces a human TLS warning on the free preview verdict", () => {
+    const verdict = buildExecutiveVerdict(
       { ...scan, diagnostics: null },
       {
         hasIssues: true,
@@ -179,6 +214,7 @@ describe("executive report builders", () => {
         ],
       },
     );
-    expect(bottom.blocking.join(" ")).toMatch(/broken SSL/i);
+    expect(verdict).toMatch(/broken secure connection/i);
+    expect(verdict).not.toMatch(/SSL/i);
   });
 });

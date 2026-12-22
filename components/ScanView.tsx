@@ -8,10 +8,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ScanForm } from "@/components/ScanForm";
 import { DeepDiagnosticsReport } from "@/components/DeepDiagnosticsReport";
-import { DiagnosticsPreviewCard } from "@/components/DiagnosticsPreviewCard";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
-import { E2EPanel } from "@/components/E2EPanel";
 import { ExecutiveReport } from "@/components/ExecutiveReport";
+import { hostnameOf } from "@/lib/audit-report";
 import { cacheFullScan, cacheScan, readCachedScan } from "@/lib/scan-cache";
 import { readLocalScanLog } from "@/lib/scan-log-client";
 import { formatScanError } from "@/lib/scan-error";
@@ -226,12 +225,9 @@ export function ScanView({ id }: { id: string }) {
           <div className="min-w-0">
             <p className="text-sm uppercase tracking-[0.16em] text-[#f58220]">Scan result</p>
             <p className="mt-1 text-xs text-[#29d4e8]">McCann Digital · The Agent & The Caveman</p>
-            <h1 className="mt-2 max-w-full break-words text-3xl font-semibold leading-tight [overflow-wrap:anywhere]">
-              <BreakableUrl url={scan.url} />
+            <h1 className="mt-2 max-w-full break-words text-3xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
+              {hostnameOf(scan.url)}
             </h1>
-            <p className="mt-2 break-words text-sm text-[#b7c2d4]">
-              Completed in {scan.latencyMs} ms · {new Date(scan.createdAt).toLocaleString()}
-            </p>
           </div>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -241,16 +237,6 @@ export function ScanView({ id }: { id: string }) {
           </Link>
         </div>
       </div>
-
-      {locked && scan.diagnosticsPreview?.hasIssues ? (
-        <DiagnosticsPreviewCard
-          preview={scan.diagnosticsPreview}
-          scanId={scan.id}
-          scanUrl={scan.url}
-          googleOAuthConfigured={googleOAuthConfigured}
-          demoAuthEnabled={demoAuthEnabled}
-        />
-      ) : null}
 
       {scan.status === "error" ? (
         <>
@@ -264,10 +250,10 @@ export function ScanView({ id }: { id: string }) {
         <>
           <ExecutiveReport scan={scan} />
           {locked ? (
-            <section className="card p-6">
-              <h2 className="text-xl font-semibold">Unlock the full IT evidence pack</h2>
+            <section className="glass-panel p-6">
+              <h2 className="text-xl font-semibold tracking-tight">Unlock the IT evidence pack</h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-[#b7c2d4]">
-                Sign in to download the executive PDF, open the technical evidence tab, and run the deeper E2E flow tester.
+                Sign in to download the executive PDF and open the technical appendix.
               </p>
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <GoogleSignInButton returnTo={scanPath(scan.id, scan.url)} configured={googleOAuthConfigured} />
@@ -278,9 +264,7 @@ export function ScanView({ id }: { id: string }) {
                 ) : null}
               </div>
             </section>
-          ) : (
-            <E2EPanel scanId={scan.id} url={scan.url} />
-          )}
+          ) : null}
         </>
       )}
     </div>
@@ -344,19 +328,5 @@ function ScanErrorCard({ url, details }: { url: string; details: ScanErrorDetail
 
 function plain(value: string): string {
   return value.replaceAll("`", "");
-}
-
-function BreakableUrl({ url }: { url: string }) {
-  const parts = url.split(/(?<=\/)/);
-  return (
-    <>
-      {parts.map((part, index) => (
-        <span key={`${part}-${index}`}>
-          {part}
-          <wbr />
-        </span>
-      ))}
-    </>
-  );
 }
 

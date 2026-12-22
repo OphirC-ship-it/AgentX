@@ -1,10 +1,12 @@
 import { jsPDF } from "jspdf";
 import { buildAgentMatrix, hostnameOf } from "@/lib/audit-report";
 import {
-  buildBottomLine,
-  buildDoDont,
+  buildCapabilityCards,
+  buildExecutiveVerdict,
   buildItTickets,
-  journeyHeadline,
+  buildSafeToIgnore,
+  buildSpotlightActions,
+  journeyExecutiveSummary,
 } from "@/lib/executive-report";
 import type { ScanRecord } from "@/lib/types";
 
@@ -31,8 +33,9 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 36;
   const contentWidth = pageWidth - margin * 2;
-  const bottom = buildBottomLine(scan);
-  const decision = buildDoDont(scan);
+  const verdict = buildExecutiveVerdict(scan);
+  const capabilities = buildCapabilityCards(scan);
+  const actions = buildSpotlightActions(scan);
   const tickets = buildItTickets(scan);
   let y = 0;
 
@@ -108,22 +111,20 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
   };
 
   paintCover();
-  heading("Bottom line");
-  write("What's working", 11, [5, 122, 85], 4);
-  bottom.working.forEach((item) => write(`• ${item}`, 10, INK, 3));
-  write("What's blocking business", 11, [190, 70, 40], 4);
-  bottom.blocking.forEach((item) => write(`• ${item}`, 10, INK, 3));
-  write(`Top priority for IT: ${bottom.topPriority}`, 11, ORANGE, 4);
-  write(bottom.topPriorityDetail, 10, MUTED, 10);
+  heading("The verdict");
+  write(verdict, 12, INK, 10);
 
-  heading("Do vs don't");
-  write("What to fix", 11, [5, 122, 85], 4);
-  decision.fix.forEach((item) => write(`• ${item}`, 10, INK, 3));
-  write("What not to waste time on", 11, ORANGE, 4);
-  decision.leave.forEach((item) => write(`• ${item}`, 10, INK, 3));
+  heading("Can AI use this site?");
+  capabilities.forEach((card) => write(`${card.label}: ${card.status} · ${card.takeaway}`, 11, INK, 4));
+  y += 6;
 
-  heading("Agent journey summary");
-  write(journeyHeadline(scan.journey), 9, MUTED, 10);
+  heading("What to do next");
+  actions.forEach((action, index) => write(`${index + 1}. ${action.title}  ·  ${action.impact}`, 10, INK, 3));
+  y += 4;
+  write(buildSafeToIgnore(scan), 10, MUTED, 10);
+
+  heading("Live journey");
+  write(journeyExecutiveSummary(scan.journey), 10, MUTED, 10);
 
   doc.addPage();
   paintHeader();

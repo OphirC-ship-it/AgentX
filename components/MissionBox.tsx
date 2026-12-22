@@ -73,12 +73,8 @@ export function MissionBox({
   }
 
   return (
-    <section className="card p-6">
-      <p className="text-xs uppercase tracking-[0.16em] text-[#f58220]">Advanced mode</p>
-      <h2 className="mt-2 text-2xl font-semibold">Test a Real Agent Mission</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-[#b7c2d4]">
-        Describe a customer goal in Hebrew or English. AgentX plans the steps and checks the live site without submitting payments or forms.
-      </p>
+    <section className="glass-panel p-6">
+      <h2 className="text-xl font-semibold tracking-tight">Test a real mission</h2>
       <form onSubmit={onSubmit} className="mt-5 space-y-4">
         {allowUrlEdit ? (
           <input
@@ -89,15 +85,20 @@ export function MissionBox({
             aria-label="Mission website URL"
           />
         ) : null}
-        <textarea
-          className="input min-h-24"
-          dir={rtl ? "rtl" : "auto"}
-          value={prompt}
-          onChange={(event) => setPrompt(event.target.value)}
-          placeholder="Find a product and add it to the shopping cart"
-          aria-label="Agent mission prompt"
-          required
-        />
+        <div className="mission-command">
+          <input
+            className="mission-input"
+            dir={rtl ? "rtl" : "auto"}
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            placeholder="Ask an AI agent to try a task on your site..."
+            aria-label="Agent mission prompt"
+            required
+          />
+          <button className="btn btn-primary shrink-0" type="submit" disabled={pending || !prompt.trim()}>
+            {pending ? "Running…" : "Run"}
+          </button>
+        </div>
         <div className="flex flex-wrap gap-2">
           {EXAMPLES.map((example) => (
             <button
@@ -111,20 +112,15 @@ export function MissionBox({
             </button>
           ))}
         </div>
-        <button className="btn btn-primary" type="submit" disabled={pending || !prompt.trim()}>
-          {pending ? "Running mission…" : "Run mission"}
-        </button>
       </form>
       {error ? <p className="mt-4 text-sm text-[#fb7185]">{error}</p> : null}
       {result ? (
         <div className="mt-6 space-y-4" dir="ltr">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm text-[#b7c2d4]">Mission verdict</p>
-              <p className="text-xl font-semibold">{result.verdict}</p>
-              <p className="mt-1 text-sm text-[#d5deea]">{result.summary}</p>
-              <p className="mt-2 text-sm text-[#b7c2d4]">Prompt</p>
-              <p className="text-sm text-[#d5deea]" dir={rtl ? "rtl" : "ltr"}>
+              <p className="text-sm text-[#9aa8bb]">Mission verdict</p>
+              <p className="text-2xl font-semibold tracking-tight">{humanVerdict(result.verdict)}</p>
+              <p className="mt-2 text-sm text-[#d5deea]" dir={rtl ? "rtl" : "ltr"}>
                 {result.plan.prompt}
               </p>
             </div>
@@ -132,28 +128,17 @@ export function MissionBox({
               {copied ? "Copied" : "Copy Mission Report for IT"}
             </button>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-            <p className="text-sm font-semibold text-[#29d4e8]">Generated plan</p>
-            <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm leading-6 text-[#d5deea]">
-              {result.plan.steps.map((step) => (
-                <li key={step.index}>{step.goal}</li>
-              ))}
-            </ol>
-          </div>
-          <ol className="space-y-3">
+          <ol className="mission-rail">
             {result.steps.map((step) => (
-              <li key={step.index} className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold">
+              <li key={step.index} className="mission-rail-step">
+                <span className={`status-dot ${step.status === "succeeded" ? "status-good" : step.status === "friction" ? "status-watch" : "status-bad"}`} />
+                <div>
+                  <p className="font-semibold text-white">
                     {step.index}. {step.goal}
                   </p>
-                  <span className={`badge ${step.status === "succeeded" ? "badge-works" : step.status === "friction" ? "badge-partial" : "badge-blocked"}`}>
-                    {step.status === "succeeded" ? "✅ Succeeded" : step.status === "friction" ? "⚠️ Friction" : "❌ Blocked"}
-                  </span>
+                  <p className="mt-1 text-sm text-[#d5deea]">{humanStep(step.status)}</p>
+                  {step.itFix ? <p className="mt-1 text-sm text-[#f58220]">{plainFix(step.itFix)}</p> : null}
                 </div>
-                <p className="mt-2 break-all text-sm text-[#d5deea]">Page visited: {step.pageVisited || "n/a"}</p>
-                <p className="mt-1 break-words text-sm text-[#d5deea]">What the agent found: {step.found}</p>
-                {step.itFix ? <p className="mt-2 text-sm text-[#f58220]">IT fix: {step.itFix}</p> : null}
               </li>
             ))}
           </ol>
@@ -161,4 +146,27 @@ export function MissionBox({
       ) : null}
     </section>
   );
+}
+
+function humanVerdict(verdict: MissionResult["verdict"]): string {
+  if (verdict === "Mission Accomplished") return "The agent completed the mission.";
+  if (verdict === "Blocked") return "The agent could not complete the mission.";
+  return "The agent got partway and needs an IT fix.";
+}
+
+function humanStep(status: MissionResult["steps"][number]["status"]): string {
+  if (status === "succeeded") return "Done";
+  if (status === "friction") return "Stuck";
+  return "Blocked";
+}
+
+function plainFix(fix: string): string {
+  return fix
+    .replace(/through the WAF and return HTTP 200 HTML for this step/gi, "so the assistant can open this page")
+    .replace(/server-rendered HTML/gi, "the page itself")
+    .replace(/without executing JavaScript/gi, "on the first load")
+    .replace(/JavaScript/gi, "scripts")
+    .replace(/HTTP 200 HTML/gi, "a readable public page")
+    .replace(/\bWAF\b/g, "security wall")
+    .replace(/\bHTML\b/g, "page");
 }

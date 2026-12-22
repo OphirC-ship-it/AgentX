@@ -1,12 +1,10 @@
 import {
-  agentRole,
   buildActionPlan,
   buildAgentMatrix,
-  buildWhatWasTested,
   hostnameOf,
   type ActionItem,
 } from "@/lib/audit-report";
-import type { AgentJourney, DiagnosticsPreview, ScanRecord } from "@/lib/types";
+import type { AgentJourney, DiagnosticsPreview, JourneyStep, ScanRecord } from "@/lib/types";
 
 export type BottomLine = {
   working: string[];
@@ -40,78 +38,231 @@ export type ItTicket = {
   ticket: string;
 };
 
-export type CheckedBadge = {
-  id: string;
+export type CapabilityCard = {
+  id: "discovery" | "navigation" | "conversion";
   label: string;
-  status: "Pass" | "Warning" | "Info";
-  detail: string;
+  question: string;
+  status: string;
+  takeaway: string;
+  tone: "good" | "watch" | "bad";
 };
 
+export type SpotlightAction = {
+  id: string;
+  title: string;
+  impact: "High impact" | "Quick win";
+  ticket: string;
+};
+
+export type AssistantGlance = {
+  id: string;
+  name: string;
+  status: "Can browse" | "Friction" | "Blocked";
+};
+
+export type JourneyHumanStatus = "Smooth" | "Dead end" | "Blocked";
+
+export type JourneyCheckCard = {
+  readable: boolean;
+  nextButton: boolean;
+  canComplete: boolean;
+  summary: string;
+  status: JourneyHumanStatus;
+};
+
+export const EXECUTIVE_JARGON =
+  /\b(200 OK|403|HTTP|HTML|JS shell|CTAs?|mailto:|tel:|robots\.txt|llms\.txt|\/\.well-known\/search|SNI|DNS A-record|User-Agent|SSL \/ DNS Pool)\b|\d+\s+characters/i;
+
 export function buildBottomLine(scan: ScanRecord, preview?: DiagnosticsPreview | null): BottomLine {
-  const working: string[] = [];
-  const blocking: string[] = [];
-  const matrix = scan.agents.length ? buildAgentMatrix(scan) : [];
-  const openSearch = matrix.filter((row) => row.role !== "Training" && (row.natureKind === "open" || row.natureKind === "partial")).length;
-  const journey = scan.journey;
-  const tls = scan.diagnostics?.tlsPool;
-  const forms = scan.actionability?.formCount ?? scan.signals?.html?.actionability.formCount ?? 0;
-  const plan = buildActionPlan(scan);
-
-  if (scan.status === "ok" && (scan.signals?.http.status ?? 0) < 400 && !scan.signals?.http.challenge) {
-    working.push("AI search and shopping assistants can reach the public homepage.");
-  }
-  if (openSearch > 0) working.push(`${openSearch} search and personal agents are allowed and reachable.`);
-  if (journey && journey.navigableCount > 0) {
-    working.push(`${journey.navigableCount} of ${journey.totalSteps} key pages were navigable in the live browsing check.`);
-  }
-  if ((scan.signals?.html?.textLength ?? 0) > 250) working.push("The homepage has readable text without relying on a browser.");
-  if (!working.length) working.push("The scan completed, but few agent-ready strengths were confirmed.");
-
-  if (tls && tls.brokenIps > 0) {
-    blocking.push(`${tls.estimatedFailureRatePct}% of AI agents can hit a broken SSL server.`);
-  } else if (!tls && preview?.tlsHealthy === false) {
-    blocking.push(preview.warnings[0]?.headline || "Some visitors and AI agents can hit a broken SSL server.");
-  }
-  if (scan.signals?.http.challenge) blocking.push("A bot wall is stopping assistants before they can read the site.");
-  if (scan.signals?.html?.jsShell) blocking.push("Key content appears only after JavaScript, so many agents see an empty page.");
-  if (forms === 0) blocking.push("There is no structured lead form for agents to submit.");
-  if (journey?.steps.some((step) => step.progression === "blocked" && step.index > 1)) {
-    blocking.push("At least one high-value internal page blocked the browsing agent.");
-  }
-  if (!blocking.length) blocking.push("No major business blocker was confirmed on this scan.");
-
-  const top = plan.critical[0] ?? plan.recommended[0];
+  const capabilities = buildCapabilityCards(scan, preview);
+  const actions = buildSpotlightActions(scan);
   return {
-    working: working.slice(0, 3),
-    blocking: blocking.slice(0, 3),
-    topPriority: top?.title || "Keep search and personal agents able to read public pages.",
-    topPriorityDetail: top?.happening || "No urgent IT ticket was generated from this scan.",
+    working: capabilities.filter((card) => card.tone === "good").map((card) => `${card.label}: ${card.status}`),
+    blocking: capabilities.filter((card) => card.tone !== "good").map((card) => `${card.label}: ${card.takeaway}`),
+    topPriority: actions[0]?.title || "Keep public pages easy for assistants to use.",
+    topPriorityDetail: buildExecutiveVerdict(scan, preview),
   };
 }
 
-export function buildDoDont(scan: ScanRecord): { fix: string[]; leave: string[] } {
+export function buildExecutiveVerdict(scan: ScanRecord, preview?: DiagnosticsPreview | null): string {
+  const forms = formCount(scan);
+  const journey = scan.journey;
+  const tlsBroken = Boolean(scan.diagnostics?.tlsPool?.brokenIps) || preview?.tlsHealthy === false;
+  const blockedPage = Boolean(journey?.steps.some((step) => step.progression === "blocked"));
+  const frictionPages = journey?.steps.filter((step) => step.progression === "friction").length ?? 0;
+  const readable = scan.status === "ok" && !(scan.signals?.http.challenge) && (scan.signals?.html?.textLength ?? 400) > 200;
+
+  if (scan.signals?.http.challenge) return "A security wall is stopping AI assistants before they can read your site.";
+  if (tlsBroken) return "Some visits fail on a broken secure connection, including AI assistants.";
+  if (blockedPage) return "AI assistants can start browsing, but a key page stops them.";
+  if (frictionPages === 1) return "AI assistants can browse your site, but one page is a dead end.";
+  if (frictionPages > 1) return "AI assistants can browse your site, but some pages are a dead end.";
+  if (readable && forms === 0) return "AI assistants can read your site, but can't send you leads yet.";
+  if (readable && forms > 0) return "AI assistants can find, browse, and take action on your site.";
+  if (scan.status === "ok") return "AI assistants can reach your site, with a few gaps left to close.";
+  return "This scan could not confirm that AI assistants can use the site.";
+}
+
+export function buildCapabilityCards(scan: ScanRecord, preview?: DiagnosticsPreview | null): CapabilityCard[] {
+  const matrix = scan.agents.length ? buildAgentMatrix(scan) : [];
+  const assistants = matrix.filter((row) => row.role !== "Training" && (row.status === "Works" || row.status === "Partial")).length
+    || scan.agents.filter((agent) => agent.status === "Works" || agent.status === "Partial").length;
+  const journey = scan.journey;
+  const pagesSmooth = journey?.steps.filter((step) => step.progression === "ok").length ?? 0;
+  const pagesBlocked = journey?.steps.filter((step) => step.progression === "blocked").length ?? 0;
+  const pagesTotal = journey?.totalSteps ?? 0;
+  const forms = formCount(scan);
+  const tlsBroken = Boolean(scan.diagnostics?.tlsPool?.brokenIps) || preview?.tlsHealthy === false;
+  const challenge = Boolean(scan.signals?.http.challenge);
+
+  const discoveryTone: CapabilityCard["tone"] = challenge || assistants === 0 ? "bad" : assistants >= 8 ? "good" : "watch";
+  const navigationTone: CapabilityCard["tone"] = !pagesTotal
+    ? "watch"
+    : pagesSmooth === pagesTotal
+      ? "good"
+      : pagesBlocked === pagesTotal
+        ? "bad"
+        : "watch";
+  const conversionTone: CapabilityCard["tone"] = forms > 0 ? "good" : "bad";
+
+  return [
+    {
+      id: "discovery",
+      label: "Discovery",
+      question: "Can AI find you?",
+      status: discoveryTone === "good" ? "Strong" : discoveryTone === "watch" ? "Limited" : "Blocked",
+      takeaway: tlsBroken ? "Unstable access" : `${assistants} assistants`,
+      tone: discoveryTone,
+    },
+    {
+      id: "navigation",
+      label: "Navigation",
+      question: "Can AI browse pages?",
+      status: navigationTone === "good" ? "Smooth" : navigationTone === "watch" ? "Uneven" : "Blocked",
+      takeaway: pagesTotal ? `${pagesSmooth} of ${pagesTotal} pages` : "Journey pending",
+      tone: navigationTone,
+    },
+    {
+      id: "conversion",
+      label: "Conversion",
+      question: "Can AI take action?",
+      status: forms > 0 ? "Ready" : "Blocked",
+      takeaway: forms > 0 ? "Online form" : "No online form",
+      tone: conversionTone,
+    },
+  ];
+}
+
+export function buildSpotlightActions(scan: ScanRecord): SpotlightAction[] {
   const plan = buildActionPlan(scan);
-  const fix = [...plan.critical, ...plan.recommended]
-    .filter((item) => item.id !== "llms" && item.id !== "well-known-search")
-    .slice(0, 5)
-    .map((item) => plainFix(item));
-  const leave: string[] = [];
+  const tickets = buildItTickets(scan);
+  const items = [...plan.critical, ...plan.recommended].filter((item) => item.id !== "llms" && item.id !== "well-known-search");
+  const actions: SpotlightAction[] = [];
+
+  for (const item of items) {
+    const title = executiveActionTitle(item);
+    if (!title || EXECUTIVE_JARGON.test(title) || actions.some((action) => action.title === title)) continue;
+    const ticket = tickets.find((entry) => entry.id === item.id)?.ticket || title;
+    actions.push({
+      id: item.id,
+      title,
+      impact: item.tier === "critical" || item.id === "lead-form" || item.id === "tls-pool" || item.id === "waf" ? "High impact" : "Quick win",
+      ticket,
+    });
+    if (actions.length === 3) break;
+  }
+
+  if (!actions.length) {
+    actions.push({
+      id: "keep-going",
+      title: "Keep public pages easy for assistants to use",
+      impact: "Quick win",
+      ticket: "No urgent IT ticket was generated from this scan.",
+    });
+  }
+  return actions;
+}
+
+export function buildSafeToIgnore(scan: ScanRecord): string {
+  const plan = buildActionPlan(scan);
+  const bits: string[] = [];
   if (plan.policy.some((item) => item.id === "training-declarative" || item.id === "training-enforced")) {
-    leave.push("Intentional AI training crawler blocks such as GPTBot or ClaudeBot. This is a policy choice, not a sales outage.");
+    bits.push("AI training blocks");
   }
-  leave.push("Optional files such as llms.txt or /.well-known/search. Useful later, not required for the core score.");
-  if ((scan.subScores.discovery ?? 0) < 40) {
-    leave.push("Building a full agent API before the public pages are readable and convertible.");
+  bits.push("Optional AI index files");
+  return `Safe to leave as-is: ${bits.join(" · ")}`;
+}
+
+export function buildAssistantGlance(scan: ScanRecord): AssistantGlance[] {
+  const wanted = [
+    { id: "chatgpt", name: "ChatGPT", ids: ["chatgpt-user", "oai-searchbot"] },
+    { id: "claude", name: "Claude", ids: ["claude-user", "claude-searchbot"] },
+    { id: "perplexity", name: "Perplexity", ids: ["perplexity-user", "perplexitybot"] },
+    { id: "gemini", name: "Gemini", ids: ["google-agent", "googlebot"] },
+  ];
+  return wanted.map((item) => {
+    const agents = item.ids
+      .map((id) => scan.agents.find((row) => row.id === id))
+      .filter((agent): agent is ScanRecord["agents"][number] => Boolean(agent));
+    return { id: item.id, name: item.name, status: glanceStatus(agents) };
+  });
+}
+
+function glanceStatus(agents: ScanRecord["agents"]): AssistantGlance["status"] {
+  if (!agents.length) return "Friction";
+  if (agents.some((agent) => canAssistantBrowse(agent))) return "Can browse";
+  if (agents.every((agent) => agent.status === "Blocked" || agent.observedHttp?.blocked || agent.observedHttp?.challenge)) {
+    return "Blocked";
   }
+  return "Friction";
+}
+
+function canAssistantBrowse(agent: ScanRecord["agents"][number]): boolean {
+  if (agent.status === "Blocked" || agent.observedHttp?.blocked || agent.observedHttp?.challenge) return false;
+  if (agent.status === "Works") return true;
+  const probe = agent.observedHttp;
+  return Boolean(probe && probe.status > 0 && probe.status < 400 && probe.matchesBaseline !== false);
+}
+
+export function journeyHumanStatus(step: JourneyStep): JourneyHumanStatus {
+  if (step.progression === "blocked") return "Blocked";
+  if (step.progression === "friction") return "Dead end";
+  return "Smooth";
+}
+
+export function buildJourneyCheck(step: JourneyStep): JourneyCheckCard {
+  const readable = !step.challenge && !step.jsShell && step.status > 0 && step.status < 400 && step.textLength >= 180;
+  const nextButton = step.ctas.length > 0 || step.buttons.some((label) => /contact|buy|book|cart|basket|submit|send|start|next|form/i.test(label));
+  const canComplete = step.forms.some((form) => form.fields.length > 0) || step.ctas.length > 0;
+  const status = journeyHumanStatus(step);
+  let summary = "The assistant could read this page and see a way forward.";
+  if (status === "Blocked") summary = "This page stopped the assistant before it could continue.";
+  else if (!readable) summary = "The assistant could not read the main content on this page.";
+  else if (!nextButton) summary = "The page opened, but there was no clear next button.";
+  else if (!canComplete) summary = "The assistant could browse, but could not finish a business action.";
+  return { readable, nextButton, canComplete, summary, status };
+}
+
+export function journeyExecutiveSummary(journey: AgentJourney | null | undefined): string {
+  if (!journey?.steps.length) return "A live browsing check was not recorded.";
+  return journey.steps.map((step) => `${cleanPageName(step.label)} ${journeyHumanStatus(step)}`).join("  ·  ");
+}
+
+export function cleanPageName(label: string): string {
+  const trimmed = label.replace(/\s+/g, " ").trim() || "Page";
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+export function buildDoDont(scan: ScanRecord): { fix: string[]; leave: string[] } {
   return {
-    fix: fix.length ? fix : ["No high-business-impact fix is required this week."],
-    leave,
+    fix: buildSpotlightActions(scan).map((action) => action.title),
+    leave: [buildSafeToIgnore(scan)],
   };
 }
 
 export function buildPillars(scan: ScanRecord): Pillar[] {
   const journeyScore = journeyPillarScore(scan.journey);
-  const forms = scan.actionability?.formCount ?? 0;
+  const forms = formCount(scan);
   const ctas = scan.journey?.steps.reduce((sum, step) => sum + step.ctas.length, 0) ?? 0;
   const actionScore = Math.max(15, Math.min(100, forms * 35 + Math.min(40, ctas * 8) + ((scan.actionability?.mailto.length ?? 0) + (scan.actionability?.tel.length ?? 0) > 0 ? 20 : 0)));
   return [
@@ -123,25 +274,12 @@ export function buildPillars(scan: ScanRecord): Pillar[] {
 }
 
 export function buildAssistantGrid(scan: ScanRecord): AssistantCard[] {
-  const wanted = [
-    { id: "oai-searchbot", group: "Search" as const },
-    { id: "perplexitybot", group: "Search" as const },
-    { id: "googlebot", group: "Search" as const },
-    { id: "chatgpt-user", group: "Personal" as const },
-    { id: "claude-user", group: "Personal" as const },
-    { id: "perplexity-user", group: "Shopping" as const },
-    { id: "google-agent", group: "Shopping" as const },
-  ];
-  return wanted.map((item) => {
-    const agent = scan.agents.find((row) => row.id === item.id);
-    const status = agent?.status === "Works" ? "Works" : agent?.status === "Blocked" ? "Blocked" : "Friction";
-    return {
-      id: item.id,
-      name: agent?.name || item.id,
-      group: item.group,
-      status: agent ? status : "Friction",
-    };
-  });
+  return buildAssistantGlance(scan).map((card) => ({
+    id: card.id,
+    name: card.name,
+    group: "Personal",
+    status: card.status === "Can browse" ? "Works" : card.status === "Blocked" ? "Blocked" : "Friction",
+  }));
 }
 
 export function buildItTickets(scan: ScanRecord): ItTicket[] {
@@ -187,50 +325,61 @@ export function buildItTickets(scan: ScanRecord): ItTicket[] {
   return tickets;
 }
 
-export function buildCheckedBadges(scan: ScanRecord): CheckedBadge[] {
-  const checks = buildWhatWasTested(scan);
-  const journey = scan.journey;
-  return [
-    badge("ssl", "SSL / DNS Pool", scan.diagnostics?.tlsPool?.brokenIps ? "Warning" : "Pass", checks[0]?.evidence || "TLS pool checked"),
-    badge("robots", "Robots & Edge Policies", checks[1]?.status || "Info", checks[1]?.evidence || "robots.txt checked"),
-    badge("probes", "Live AI User-Agent Probes", checks[2]?.status || "Info", checks[2]?.evidence || "User-Agent probes checked"),
-    badge(
-      "journey",
-      "3-Link Browsing Emulation",
-      !journey ? "Info" : journey.steps.some((step) => step.progression === "blocked") ? "Warning" : "Pass",
-      journey?.summary || "Browsing emulation was not recorded for this scan.",
-    ),
-    badge("cta", "Interactive CTAs & Forms", checks[6]?.status || "Info", checks[6]?.evidence || "Forms and CTAs checked"),
-  ];
-}
-
 export function buildCopyItBrief(scan: ScanRecord): string {
-  const bottom = buildBottomLine(scan);
-  const tickets = buildItTickets(scan).filter((ticket) => ticket.bucket !== "Optional").slice(0, 5);
+  const actions = buildSpotlightActions(scan);
   return [
     `IT brief for ${hostnameOf(scan.url)}`,
     `Score: ${scan.overallScore}/100`,
-    `Top priority: ${bottom.topPriority}`,
-    bottom.topPriorityDetail,
+    buildExecutiveVerdict(scan),
     "",
-    "What's blocking business:",
-    ...bottom.blocking.map((item) => `- ${item}`),
-    "",
-    "Hand-off tickets:",
-    ...tickets.map((ticket) => `- [${ticket.bucket}] ${ticket.title} · ${ticket.owner} · ${ticket.effort}`),
+    "What to do next:",
+    ...actions.map((action, index) => `${index + 1}. ${action.title}`),
     "",
     scan.url,
   ].join("\n");
 }
 
 export function journeyHeadline(journey: AgentJourney | null | undefined): string {
-  if (!journey?.steps.length) return "Browsing emulation was not recorded.";
-  return journey.steps
-    .map((step) => {
-      const mark = step.progression === "ok" ? "OK" : step.progression === "friction" ? "Friction" : "Blocked";
-      return `${step.label} (${step.status || "ERR"} ${mark} · ${step.summary})`;
-    })
-    .join(" → ");
+  return journeyExecutiveSummary(journey);
+}
+
+export function executiveCopyBlob(scan: ScanRecord, preview?: DiagnosticsPreview | null): string {
+  const cards = buildCapabilityCards(scan, preview);
+  const actions = buildSpotlightActions(scan);
+  const assistants = buildAssistantGlance(scan);
+  const journey = (scan.journey?.steps ?? []).flatMap((step) => {
+    const check = buildJourneyCheck(step);
+    return [cleanPageName(step.label), check.status, check.summary];
+  });
+  return [
+    buildExecutiveVerdict(scan, preview),
+    ...cards.flatMap((card) => [card.label, card.question, card.status, card.takeaway]),
+    ...actions.map((action) => action.title),
+    buildSafeToIgnore(scan),
+    ...assistants.flatMap((card) => [card.name, card.status]),
+    journeyExecutiveSummary(scan.journey),
+    ...journey,
+  ].join("\n");
+}
+
+function executiveActionTitle(item: ActionItem): string {
+  if (item.id === "scan-error") return "Make the public site reachable again";
+  if (item.id === "tls-pool") return "Repair the secure connection everywhere";
+  if (item.id === "waf") return "Let trusted assistants through the wall";
+  if (item.id === "http-error") return "Restore a working public homepage";
+  if (item.id === "js-shell" || item.id === "thin-html") return "Put the main offer on the page";
+  if (item.id === "robots-access") return "Let search assistants read public pages";
+  if (item.id === "lead-form") return "Add a simple contact form so AI assistants can capture leads for you";
+  if (item.id === "jsonld") return "Publish clear company facts for AI search";
+  if (item.id === "canonical") return "Pick one preferred homepage address";
+  if (item.id === "landmarks") return "Give key pages a clear structure";
+  if (item.id === "opengraph") return "Add a clear preview for search and shares";
+  if (item.id === "sitemap") return "Publish a map of your key pages";
+  return item.title.replace(/\b(HTML|HTTP|robots\.txt|llms\.txt|User-Agent|JSON-LD|OpenGraph|sitemap\.xml)\b/gi, "").replace(/\s+/g, " ").trim();
+}
+
+function formCount(scan: ScanRecord): number {
+  return scan.actionability?.formCount ?? scan.signals?.html?.actionability.formCount ?? 0;
 }
 
 function toTicket(item: ActionItem, bucket: ItTicket["bucket"], scan: ScanRecord): ItTicket {
@@ -284,15 +433,6 @@ function ticketMarkdown(input: {
   ].join("\n");
 }
 
-function plainFix(item: ActionItem): string {
-  if (item.id === "tls-pool") return "Repair the broken secure servers so every visitor and AI agent gets a valid certificate.";
-  if (item.id === "waf") return "Stop the bot wall from blocking legitimate AI assistants on public pages.";
-  if (item.id === "js-shell" || item.id === "thin-html") return "Put the main offer and next step in the page HTML, not only in JavaScript.";
-  if (item.id === "lead-form") return "Add a real contact or lead form agents can complete.";
-  if (item.id === "jsonld") return "Add structured business facts so AI search can quote the company accurately.";
-  return item.title;
-}
-
 function pillar(id: string, label: string, score: number): Pillar {
   const rounded = Math.max(0, Math.min(100, Math.round(score)));
   return {
@@ -318,13 +458,4 @@ function journeyPillarScore(journey: AgentJourney | null | undefined): number {
   const ok = journey.steps.filter((step) => step.progression === "ok").length;
   const friction = journey.steps.filter((step) => step.progression === "friction").length;
   return Math.round(((ok + friction * 0.5) / journey.steps.length) * 100);
-}
-
-function badge(id: string, label: string, status: CheckedBadge["status"], detail: string): CheckedBadge {
-  return { id, label, status, detail };
-}
-
-export function assistantRoleLabel(agentId: string, scan: ScanRecord): string {
-  const agent = scan.agents.find((item) => item.id === agentId);
-  return agent ? agentRole(agent) : "Search";
 }
