@@ -11,13 +11,12 @@ import { DeepDiagnosticsReport } from "@/components/DeepDiagnosticsReport";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { ExecutiveReport } from "@/components/ExecutiveReport";
 import { hostnameOf } from "@/lib/audit-report";
-import { cacheFullScan, cacheScan, readCachedScan } from "@/lib/scan-cache";
+import { cacheScan, readCachedScan } from "@/lib/scan-cache";
 import { readLocalScanLog } from "@/lib/scan-log-client";
 import { formatScanError } from "@/lib/scan-error";
 import { scanPath } from "@/lib/scan-path";
+import { loadScanForView, SCAN_FETCH_INIT, type ScanPayload } from "@/lib/scan-view-load";
 import type { ScanErrorDetails, ScanRecord, TeaserScan } from "@/lib/types";
-
-type ScanPayload = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
 
 export function ScanView({ id }: { id: string }) {
   const { status, googleOAuthConfigured, demoAuthEnabled } = useAuth();
@@ -33,10 +32,10 @@ export function ScanView({ id }: { id: string }) {
     let cancelled = false;
 
     async function loadScan() {
+      if (status === "loading") return;
       setExpired(false);
       const cached = readCachedScan(id);
       const logged = readLocalScanLog(id);
-      const token = cached?.scanToken || logged?.scanToken || undefined;
       if (!cached && logged?.scanToken) {
         cacheScan({
           id,
@@ -71,90 +70,34 @@ export function ScanView({ id }: { id: string }) {
           },
         });
       }
-      let response = await fetch(`/api/scan/${id}`);
-      if (!response.ok && token) {
-        response = await fetch(`/api/scan/${id}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ scanToken: token }),
-        });
-      } else if (response.ok && status === "authenticated" && token) {
-        const current = (await response.clone().json()) as ScanPayload;
-        if (current.locked) {
-          response = await fetch(`/api/scan/${id}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ scanToken: token }),
-          });
-        }
-      }
-      const data = (await response.json()) as ScanPayload & { error?: string };
-      if (!response.ok) {
-        if (cached?.full && status === "authenticated") {
-          if (!cancelled) setScan(cached.full);
-          return;
-        }
-        if (cached?.teaser) {
-          if (!cancelled) setScan(cached.teaser);
-          return;
-        }
-        if (response.status === 404 && !token && urlParam) {
-          if (!cancelled) setRecovering(true);
-          const rescanned = await fetch("/api/scan", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url: urlParam }),
-          });
-          const fresh = (await rescanned.json()) as TeaserScan & {
-            id?: string;
-            scanToken?: string;
-            error?: string;
-          };
-          if (!rescanned.ok || !fresh.id || !fresh.scanToken) {
-            throw new Error(fresh.error || "Could not refresh this scan.");
-          }
-          cacheScan({
-            id: fresh.id,
-            scanToken: fresh.scanToken,
-            teaser: { ...fresh, locked: true },
-          });
-          let payload: ScanPayload = { ...fresh, locked: true };
-          if (status === "authenticated") {
-            const unlocked = await fetch(`/api/scan/${fresh.id}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ scanToken: fresh.scanToken }),
-            });
-            if (unlocked.ok) payload = (await unlocked.json()) as ScanPayload;
-          }
-          if (!cancelled) {
-            setScan(payload);
-            setError(null);
-            setRecovering(false);
-            router.replace(scanPath(fresh.id, fresh.url || urlParam));
-          }
-          return;
-        }
-        if (response.status === 404 && !token && !urlParam) {
-          if (!cancelled) {
-            setExpired(true);
-            setError(null);
-          }
-          return;
-        }
-        throw new Error(data.error || "Could not load scan.");
-      }
-      if (!cancelled) {
-        setScan(data);
+      const result = await loadScanForView({
+        id,
+        authenticated: status === "authenticated",
+        urlParam,
+        cached: readCachedScan(id),
+        loggedToken: logged?.scanToken,
+        loggedUrl: logged?.targetUrl,
+      });
+      if (cancelled) return;
+      setRecovering(false);
+      if (result.type === "expired") {
+        setExpired(true);
         setError(null);
-        if (data.locked === false) {
-          cacheFullScan(id, data);
-        }
+        return;
+      }
+      if (result.type === "error") {
+        throw new Error(result.message);
+      }
+      setScan(result.payload);
+      setError(null);
+      if (result.type === "recovered") {
+        router.replace(scanPath(result.id, result.url));
       }
     }
 
     loadScan().catch((err: unknown) => {
       if (!cancelled) {
+        setRecovering(false);
         setError(err instanceof Error ? err.message : "Could not load scan.");
       }
     });
@@ -282,6 +225,7 @@ function ScanErrorCard({ url, details }: { url: string; details: ScanErrorDetail
     setRetryError(null);
     try {
       const response = await fetch("/api/scan", {
+        ...SCAN_FETCH_INIT,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: details.wwwUrl }),

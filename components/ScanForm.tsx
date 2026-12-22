@@ -6,7 +6,8 @@ import { cacheScan } from "@/lib/scan-cache";
 import { scanPath } from "@/lib/scan-path";
 import { buildScanLogEntry, type ScanLogEntry } from "@/lib/scan-log";
 import { saveLocalScanLog } from "@/lib/scan-log-client";
-import type { TeaserScan } from "@/lib/types";
+import { SCAN_FETCH_INIT } from "@/lib/scan-view-load";
+import type { ScanRecord, TeaserScan } from "@/lib/types";
 
 export function ScanForm() {
   const router = useRouter();
@@ -20,11 +21,12 @@ export function ScanForm() {
     setError(null);
     try {
       const response = await fetch("/api/scan", {
+        ...SCAN_FETCH_INIT,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
       });
-      const data = (await response.json()) as TeaserScan & {
+      const data = (await response.json()) as (TeaserScan | (ScanRecord & { locked: false })) & {
         id?: string;
         error?: string;
         scanToken?: string;
@@ -55,16 +57,22 @@ export function ScanForm() {
           status: data.status,
           error: data.error,
           errorDetails: data.errorDetails ?? null,
-          diagnosticsPreview: data.diagnosticsPreview ?? null,
+          diagnosticsPreview: "diagnosticsPreview" in data ? data.diagnosticsPreview ?? null : null,
           overallScore: data.overallScore,
           subScores: data.subScores,
           highlights: data.highlights,
-          agents: data.agents,
+          agents: data.agents.map((agent) => ({
+            id: agent.id,
+            name: agent.name,
+            status: agent.status,
+            summary: agent.summary,
+          })),
           cloudflare: data.cloudflare,
           actionability: data.actionability ?? null,
           journey: data.journey ?? null,
           locked: true,
         },
+        full: data.locked === false ? data : undefined,
       });
       router.push(scanPath(data.id, data.url || url));
     } catch (err) {

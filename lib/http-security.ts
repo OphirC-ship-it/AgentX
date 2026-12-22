@@ -1,6 +1,8 @@
 export const MAX_JSON_BODY_BYTES = 32 * 1024;
+export const MAX_SCAN_TOKEN_BODY_BYTES = 256 * 1024;
 export const MAX_URL_CHARS = 2048;
 export const MAX_PROMPT_CHARS = 300;
+export const NO_STORE_HEADERS = { "Cache-Control": "no-store, private" } as const;
 
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 
@@ -19,13 +21,16 @@ export function publicErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function readJsonBody<T>(request: Request): Promise<{ ok: true; body: T } | { ok: false; response: Response }> {
+export async function readJsonBody<T>(
+  request: Request,
+  maxBytes = MAX_JSON_BODY_BYTES,
+): Promise<{ ok: true; body: T } | { ok: false; response: Response }> {
   const declared = Number(request.headers.get("content-length") || "0");
-  if (Number.isFinite(declared) && declared > MAX_JSON_BODY_BYTES) {
+  if (Number.isFinite(declared) && declared > maxBytes) {
     return { ok: false, response: jsonError("Request body is too large.", 413) };
   }
 
-  const raw = await readBodyWithLimit(request, MAX_JSON_BODY_BYTES);
+  const raw = await readBodyWithLimit(request, maxBytes);
   if (raw == null) {
     return { ok: false, response: jsonError("Request body is too large.", 413) };
   }

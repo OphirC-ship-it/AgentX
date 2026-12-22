@@ -40,13 +40,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const response = await fetch("/api/auth/me", { cache: "no-store" });
+    const response = await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" });
     applyMe((await response.json()) as MeResponse);
   }, [applyMe]);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/me", { cache: "no-store" })
+    fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" })
       .then((response) => response.json())
       .then((payload: MeResponse) => {
         if (!cancelled) applyMe(payload);
@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applyMe]);
 
   const signOut = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store" });
     setUser(null);
     setStatus("unauthenticated");
   }, []);

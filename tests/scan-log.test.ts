@@ -164,7 +164,7 @@ describe("scan log API", () => {
     expect(created.status).toBe(200);
     const createdBody = (await created.json()) as { log: { id: string; scanToken: string; status: string } };
     expect(createdBody.log.status).toBe("completed");
-    expect(createdBody.log.scanToken).toMatch(/^v1\./);
+    expect(createdBody.log.scanToken).toMatch(/^v2\./);
 
     const failed = await postScan(
       new Request("http://localhost/api/scan", {

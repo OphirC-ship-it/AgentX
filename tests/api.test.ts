@@ -115,7 +115,7 @@ describe("API endpoints", () => {
     const payload = (await response.json()) as { id: string; locked: boolean; overallScore: number; scanToken: string };
     expect(payload.locked).toBe(true);
     expect(payload.overallScore).toBe(81);
-    expect(payload.scanToken).toMatch(/^v1\./);
+    expect(payload.scanToken).toMatch(/^v2\./);
 
     const teaser = await getScan(new Request("http://localhost/api/scan/scan-test-1"), {
       params: Promise.resolve({ id: "scan-test-1" }),

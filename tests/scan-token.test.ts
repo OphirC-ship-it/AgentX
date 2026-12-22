@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openScan, sealScan } from "@/lib/scan-token";
+import { openScan, sealScan, sealUncompressedScanForTests } from "@/lib/scan-token";
 import type { ScanRecord } from "@/lib/types";
 
 const scan: ScanRecord = {
@@ -20,8 +20,15 @@ const scan: ScanRecord = {
 describe("scan token", () => {
   it("round-trips a scan record and rejects tampering", () => {
     const token = sealScan(scan);
+    expect(token.startsWith("v2.")).toBe(true);
     expect(openScan(token)?.id).toBe(scan.id);
     expect(openScan(token.slice(0, -2) + "xx")).toBeNull();
     expect(openScan("not-a-token")).toBeNull();
+  });
+
+  it("opens legacy uncompressed v1 tokens", () => {
+    const token = sealUncompressedScanForTests(scan);
+    expect(token.startsWith("v1.")).toBe(true);
+    expect(openScan(token)?.url).toBe(scan.url);
   });
 });

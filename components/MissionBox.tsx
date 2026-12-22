@@ -41,6 +41,8 @@ export function MissionBox({
       if (!id) {
         const scanned = await fetch("/api/scan", {
           method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: missionUrl }),
         });
@@ -52,6 +54,8 @@ export function MissionBox({
       }
       const response = await fetch(`/api/scan/${id}/mission`, {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, url: missionUrl, scanToken }),
       });

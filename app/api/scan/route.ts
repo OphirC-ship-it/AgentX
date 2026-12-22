@@ -116,6 +116,15 @@ export async function POST(request: Request) {
     true,
   );
 
+  if (session?.email) {
+    return Response.json({
+      ...scan,
+      locked: false as const,
+      scanToken,
+      log,
+    });
+  }
+
   return Response.json({
     ...toTeaser(scan),
     scanToken,

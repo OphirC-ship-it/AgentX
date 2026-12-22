@@ -4,6 +4,7 @@ import {
   MAX_PROMPT_CHARS,
   MAX_URL_CHARS,
   publicErrorMessage,
+  MAX_SCAN_TOKEN_BODY_BYTES,
   readJsonBody,
 } from "@/lib/http-security";
 import { executeMission } from "@/lib/mission-planner";
@@ -27,7 +28,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     );
   }
 
-  const parsed = await readJsonBody<{ prompt?: string; url?: string; scanToken?: string }>(request);
+  const parsed = await readJsonBody<{ prompt?: string; url?: string; scanToken?: string }>(
+    request,
+    MAX_SCAN_TOKEN_BODY_BYTES,
+  );
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
 
