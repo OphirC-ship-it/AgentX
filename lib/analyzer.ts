@@ -51,7 +51,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
     const origin = url.origin;
     const homepage = await safeFetch(url.toString(), {
       timeoutMs: 8000,
-      maxBytes: 1_500_000,
+      maxBytes: 2_000_000,
       accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
     });
 
@@ -79,10 +79,10 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       rawProbes,
       journey,
     ] = await Promise.all([
-      safeFetchOptional(`${origin}/robots.txt`, { timeoutMs: 5000, maxBytes: 500_000, accept: "text/plain,*/*" }),
+      safeFetchOptional(`${origin}/robots.txt`, { timeoutMs: 5000, maxBytes: 512_000, accept: "text/plain,*/*" }),
       safeFetchOptional(`${origin}/llms.txt`, { timeoutMs: 5000, maxBytes: 200_000, accept: "text/plain,text/markdown,*/*" }),
       safeFetchOptional(`${origin}/llms-full.txt`, { timeoutMs: 5000, maxBytes: 400_000, accept: "text/plain,text/markdown,*/*" }),
-      safeFetchOptional(`${origin}/sitemap.xml`, { timeoutMs: 5000, maxBytes: 400_000, accept: "application/xml,text/xml,*/*" }),
+      safeFetchOptional(`${origin}/sitemap.xml`, { timeoutMs: 5000, maxBytes: 512_000, accept: "application/xml,text/xml,*/*" }),
       safeFetchOptional(`${origin}/.well-known/mcp`, { timeoutMs: 4000, maxBytes: 100_000 }),
       safeFetchOptional(`${origin}/.well-known/ai-plugin.json`, { timeoutMs: 4000, maxBytes: 100_000 }),
       safeFetchOptional(`${origin}/.well-known/agent.json`, { timeoutMs: 4000, maxBytes: 100_000 }),

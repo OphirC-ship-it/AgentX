@@ -35,7 +35,7 @@ export type SafeFetchResult = {
 };
 
 const DEFAULT_TIMEOUT_MS = 8000;
-const DEFAULT_MAX_BYTES = 1_500_000;
+const DEFAULT_MAX_BYTES = 2_000_000;
 const DEFAULT_MAX_REDIRECTS = 5;
 export const MAX_IP_ATTEMPTS = 5;
 const FAILOVER_ATTEMPT_TIMEOUT_MS = 3500;
@@ -207,8 +207,12 @@ async function requestAddress(url: URL, address: string, options: RequestOnceOpt
             const raw = Buffer.concat(parts).subarray(0, limit);
             let decoded: Buffer = Buffer.from(raw);
             try {
-              decoded = decodeBody(raw, headers["content-encoding"]);
-            } catch {
+              decoded = decodeBody(raw, headers["content-encoding"], limit);
+            } catch (error) {
+              if (error instanceof Error && /size limit|maxOutputLength|too large/i.test(error.message)) {
+                reject(new Error("Response exceeded the size limit."));
+                return;
+              }
               decoded = raw;
             }
             if (decoded.length > limit && !options.truncate) {
@@ -278,12 +282,13 @@ function extractSetCookies(headers: http.IncomingHttpHeaders): string[] {
   return Array.isArray(value) ? value : [value];
 }
 
-function decodeBody(raw: Buffer, encoding: string | string[] | undefined): Buffer {
+function decodeBody(raw: Buffer, encoding: string | string[] | undefined, maxOutputLength: number): Buffer {
   const value = Array.isArray(encoding) ? encoding[0] : encoding;
   if (!value || value === "identity") return raw;
-  if (value === "gzip") return zlib.gunzipSync(raw);
-  if (value === "deflate") return zlib.inflateSync(raw);
-  if (value === "br") return zlib.brotliDecompressSync(raw);
+  const options = { maxOutputLength };
+  if (value === "gzip") return zlib.gunzipSync(raw, options);
+  if (value === "deflate") return zlib.inflateSync(raw, options);
+  if (value === "br") return zlib.brotliDecompressSync(raw, options);
   return raw;
 }
 

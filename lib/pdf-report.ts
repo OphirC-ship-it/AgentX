@@ -8,6 +8,7 @@ import {
   buildSpotlightActions,
   journeyExecutiveSummary,
 } from "@/lib/executive-report";
+import { sanitizePdfText } from "@/lib/http-security";
 import type { ScanRecord } from "@/lib/types";
 
 export type PdfBrandAssets = {
@@ -91,7 +92,7 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
 
   const write = (text: string, size = 10, color: [number, number, number] = INK, gap = 6) => {
     const lineHeight = Math.ceil(size * 1.35);
-    const lines = doc.splitTextToSize(text, contentWidth) as string[];
+    const lines = doc.splitTextToSize(sanitizePdfText(text, 1200), contentWidth) as string[];
     for (const line of lines) {
       ensure(lineHeight + 2);
       doc.setFontSize(size);
@@ -106,7 +107,7 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
     ensure(26);
     doc.setTextColor(...INK);
     doc.setFontSize(13);
-    doc.text(title, margin, y);
+    doc.text(sanitizePdfText(title, 120), margin, y);
     y += 16;
   };
 

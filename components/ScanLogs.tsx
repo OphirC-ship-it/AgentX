@@ -91,12 +91,13 @@ export function ScanLogs() {
   }, [detail]);
 
   function openReport(entry: ScanLogEntry) {
-    if (!entry.scanToken) return;
-    cacheScan({
-      id: entry.id,
-      scanToken: entry.scanToken,
-      teaser: teaserFromLog(entry),
-    });
+    if (entry.scanToken) {
+      cacheScan({
+        id: entry.id,
+        scanToken: entry.scanToken,
+        teaser: teaserFromLog(entry),
+      });
+    }
     router.push(scanPath(entry.id, entry.targetUrl));
   }
 
@@ -230,9 +231,8 @@ export function ScanLogs() {
                 <p className="mt-3 text-xs leading-5 text-[#b7c2d4]">{policyLine(entry)}</p>
                 <div className="mt-4 flex flex-col gap-2">
                   <button
-                    className={`btn ${entry.scanToken ? "btn-primary" : "btn-ghost"}`}
+                    className="btn btn-primary"
                     type="button"
-                    disabled={!entry.scanToken}
                     onClick={() => openReport(entry)}
                   >
                     View Full Report
@@ -293,9 +293,8 @@ function LogRow({
       <td className="py-3">
         <div className="flex flex-col gap-2">
           <button
-            className={`btn px-3 py-2 text-xs ${entry.scanToken ? "btn-primary" : "btn-ghost"}`}
+            className="btn btn-primary px-3 py-2 text-xs"
             type="button"
-            disabled={!entry.scanToken}
             onClick={onOpen}
           >
             View Full Report

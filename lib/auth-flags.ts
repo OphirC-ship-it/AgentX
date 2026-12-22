@@ -14,6 +14,7 @@ export function demoAuthEnabled(): boolean {
   const flag = process.env.ENABLE_DEMO_AUTH ?? process.env.DEMO_AUTH;
   if (flag === "true") return true;
   if (flag === "false") return false;
+  if (process.env.NODE_ENV === "production") return false;
   return !googleConfigured();
 }
 
@@ -23,7 +24,7 @@ export function isAdminEmail(email: string | null | undefined): boolean {
     .split(",")
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
-  if (!configured.length) return true;
   if (demoAuthEnabled() && email.toLowerCase() === "demo@agentx.local") return true;
+  if (!configured.length) return false;
   return configured.includes(email.toLowerCase());
 }

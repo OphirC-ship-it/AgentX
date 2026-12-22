@@ -85,7 +85,7 @@ describe("API endpoints", () => {
     const missing = await postScan(
       new Request("http://localhost/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({}),
       }),
     );
@@ -94,7 +94,7 @@ describe("API endpoints", () => {
     const loopback = await postScan(
       new Request("http://localhost/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ url: "http://127.0.0.1" }),
       }),
     );
@@ -107,7 +107,7 @@ describe("API endpoints", () => {
     const response = await postScan(
       new Request("http://localhost/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ url: "https://example.com" }),
       }),
     );
@@ -131,7 +131,7 @@ describe("API endpoints", () => {
     const e2e = await postE2E(
       new Request("http://localhost/api/e2e", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ scanId: "scan-test-1", flowId: "pricing" }),
       }),
     );
@@ -152,7 +152,7 @@ describe("API endpoints", () => {
     const created = await postScan(
       new Request("http://localhost/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ url: "https://example.com" }),
       }),
     );
@@ -168,7 +168,7 @@ describe("API endpoints", () => {
     const recoveredByRescan = await postScan(
       new Request("http://localhost/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ url: "https://example.com" }),
       }),
     );
@@ -180,7 +180,7 @@ describe("API endpoints", () => {
     const recovered = await postScanToken(
       new Request("http://localhost/api/scan/scan-test-1", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ scanToken: payload.scanToken }),
       }),
       { params: Promise.resolve({ id: "scan-test-1" }) },
@@ -193,7 +193,7 @@ describe("API endpoints", () => {
     const unlocked = await postScanToken(
       new Request("http://localhost/api/scan/scan-test-1", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...sessionHeaders() },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost", ...sessionHeaders() },
         body: JSON.stringify({ scanToken: payload.scanToken }),
       }),
       { params: Promise.resolve({ id: "scan-test-1" }) },
@@ -207,7 +207,7 @@ describe("API endpoints", () => {
     const response = await postE2E(
       new Request("http://localhost/api/e2e", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...sessionHeaders() },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost", ...sessionHeaders() },
         body: JSON.stringify({
           scanId: "missing-scan",
           url: "https://example.com",

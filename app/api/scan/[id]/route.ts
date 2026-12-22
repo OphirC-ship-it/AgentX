@@ -1,3 +1,4 @@
+import { assertSameOrigin, readJsonBody } from "@/lib/http-security";
 import { resolveScan, scanPayload } from "@/lib/scan-response";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -11,13 +12,12 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const { id } = await context.params;
-  let body: { scanToken?: string } = {};
-  try {
-    body = (await request.json()) as { scanToken?: string };
-  } catch {
-    return Response.json({ error: "JSON body with a scanToken is required." }, { status: 400 });
-  }
+  const parsed = await readJsonBody<{ scanToken?: string }>(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
   const scan = await resolveScan(id, body.scanToken);
   if (!scan) {
     return Response.json({ error: "Scan not found." }, { status: 404 });

@@ -1,6 +1,7 @@
 import { analyzeUrl } from "@/lib/analyzer";
+import { assertSameOrigin, hasControlChars, MAX_URL_CHARS, readJsonBody } from "@/lib/http-security";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { buildScanLogEntry, redactScanLogDiagnostics, scanLogFromRecord, type ScanLogEntry } from "@/lib/scan-log";
+import { buildScanLogEntry, redactScanLogForViewer, scanLogFromRecord, type ScanLogEntry } from "@/lib/scan-log";
 import { appendScanLog } from "@/lib/scan-log-store";
 import { sealScan } from "@/lib/scan-token";
 import { getSessionFromRequest } from "@/lib/session";
@@ -20,16 +21,18 @@ async function recordScanLog(entry: ScanLogEntry): Promise<ScanLogEntry> {
 }
 
 export async function POST(request: Request) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
+
   const started = Date.now();
-  const userEmail = getSessionFromRequest(request)?.email ?? null;
+  const session = getSessionFromRequest(request);
+  const userEmail = session?.email ?? null;
   const ip = clientIp(request);
   const limit = Number(process.env.SCAN_RATE_LIMIT_PER_MIN || 10);
   const limited = rateLimit(`scan:${ip}`, limit, 60_000);
 
-  let body: { url?: string } = {};
-  try {
-    body = (await request.json()) as { url?: string };
-  } catch {
+  const parsed = await readJsonBody<{ url?: string }>(request);
+  if (!parsed.ok) {
     const log = await recordScanLog(
       buildScanLogEntry({
         targetUrl: "",
@@ -39,9 +42,10 @@ export async function POST(request: Request) {
         userEmail,
       }),
     );
-    return Response.json({ error: log.errorMessage, log }, { status: 400 });
+    return Response.json({ error: log.errorMessage, log: redactScanLogForViewer(log, Boolean(session)) }, { status: parsed.response.status });
   }
 
+  const body = parsed.body;
   const targetUrl = typeof body.url === "string" ? body.url : "";
 
   if (!limited.allowed) {
@@ -55,22 +59,22 @@ export async function POST(request: Request) {
       }),
     );
     return Response.json(
-      { error: log.errorMessage, log },
+      { error: log.errorMessage, log: redactScanLogForViewer(log, Boolean(session)) },
       { status: 429, headers: { "Retry-After": "60" } },
     );
   }
 
-  if (!body.url || typeof body.url !== "string") {
+  if (!body.url || typeof body.url !== "string" || body.url.length > MAX_URL_CHARS || hasControlChars(body.url)) {
     const log = await recordScanLog(
       buildScanLogEntry({
-        targetUrl,
+        targetUrl: "",
         status: "error",
         errorMessage: "A public website URL is required.",
         durationMs: Date.now() - started,
         userEmail,
       }),
     );
-    return Response.json({ error: log.errorMessage, log }, { status: 400 });
+    return Response.json({ error: log.errorMessage, log: redactScanLogForViewer(log, Boolean(session)) }, { status: 400 });
   }
 
   try {
@@ -79,21 +83,21 @@ export async function POST(request: Request) {
     const message = error instanceof SsrfError ? error.message : "URL is invalid.";
     const log = await recordScanLog(
       buildScanLogEntry({
-        targetUrl: body.url,
+        targetUrl: body.url.slice(0, MAX_URL_CHARS),
         status: "error",
         errorMessage: message,
         durationMs: Date.now() - started,
         userEmail,
       }),
     );
-    return Response.json({ error: message, log }, { status: 400 });
+    return Response.json({ error: message, log: redactScanLogForViewer(log, Boolean(session)) }, { status: 400 });
   }
 
   const scan = await analyzeUrl(body.url, ip);
   if (scan.status === "error" && scan.error && /not allowed|blocked|Only http|credentials|ports|Numeric|resolved/i.test(scan.error)) {
-    const log = redactScanLogDiagnostics(
+    const log = redactScanLogForViewer(
       await recordScanLog(scanLogFromRecord(scan, null, Date.now() - started, userEmail)),
-      Boolean(userEmail),
+      Boolean(session),
     );
     return Response.json({ error: scan.error, log }, { status: 400 });
   }
@@ -105,9 +109,9 @@ export async function POST(request: Request) {
   }
 
   const scanToken = sealScan(scan);
-  const log = redactScanLogDiagnostics(
+  const log = redactScanLogForViewer(
     await recordScanLog(scanLogFromRecord(scan, scanToken, Date.now() - started, userEmail)),
-    Boolean(userEmail),
+    true,
   );
 
   return Response.json({

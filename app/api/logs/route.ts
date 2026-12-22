@@ -1,7 +1,7 @@
 import {
   clampLimit,
   filterScanLogs,
-  redactScanLogDiagnostics,
+  redactScanLogForViewer,
   scanLogsToCsv,
   type ScanLogEntry,
 } from "@/lib/scan-log";
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     status: url.searchParams.get("status") || "all",
     limit: limitParam ? Number(limitParam) : format ? 500 : 100,
     includeResult,
-  }).map((entry) => redactScanLogDiagnostics(entry, signedIn));
+  }).map((entry) => redactScanLogForViewer(entry, signedIn));
   const storageMode = scanLogStorageMode();
 
   if (format === "csv") {

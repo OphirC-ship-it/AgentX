@@ -1,3 +1,4 @@
+import { csvSafeCell } from "@/lib/http-security";
 import type { CloudflareReport, ScanRecord } from "@/lib/types";
 
 export const SCAN_LOG_LIMIT = 500;
@@ -188,6 +189,17 @@ export function redactScanLogDiagnostics(entry: ScanLogEntry, signedIn: boolean)
   return { ...entry, result: { ...entry.result, diagnostics: null } };
 }
 
+export function redactScanLogForViewer(entry: ScanLogEntry, signedIn: boolean): ScanLogEntry {
+  const redacted = redactScanLogDiagnostics(entry, signedIn);
+  if (signedIn) return redacted;
+  return {
+    ...redacted,
+    scanToken: null,
+    userEmail: null,
+    result: redacted.result ? { ...redacted.result, requesterIp: null, diagnostics: null } : null,
+  };
+}
+
 export function clampLimit(limit: number | null | undefined, fallback = 100): number {
   if (limit == null || Number.isNaN(limit)) return fallback;
   return Math.max(1, Math.min(SCAN_LOG_LIMIT, Math.floor(limit)));
@@ -262,15 +274,10 @@ export function scanLogsToCsv(entries: ScanLogEntry[]): string {
       entry.personalAgents.Instinct ?? "",
       entry.userEmail ?? "",
     ]
-      .map(csvCell)
+      .map(csvSafeCell)
       .join(","),
   );
   return [headers.join(","), ...rows].join("\n") + "\n";
-}
-
-function csvCell(value: string): string {
-  if (/[",\n]/.test(value)) return `"${value.replaceAll('"', '""')}"`;
-  return value;
 }
 
 export function summarizeScanLogs(entries: ScanLogEntry[]): {

@@ -1,4 +1,5 @@
 import { googleConfigured } from "@/lib/auth-flags";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import {
   clearOAuthCookie,
   exchangeGoogleCode,
@@ -12,6 +13,10 @@ import { createSessionToken, sessionCookieHeader } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const limited = rateLimit(`auth:${clientIp(request)}`, 20, 60_000);
+  if (!limited.allowed) {
+    return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429, headers: { "Retry-After": "60" } });
+  }
   const url = new URL(request.url);
   const origin = resolveAppOrigin(request);
   const saved = readOAuthState(request);

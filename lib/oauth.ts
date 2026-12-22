@@ -33,7 +33,7 @@ export function safeReturnTo(value: string | null | undefined, fallback = "/"): 
   }
   if (!decoded.startsWith("/")) return fallback;
   if (decoded.startsWith("//") || decoded.startsWith("/\\")) return fallback;
-  if (decoded.includes("\\") || decoded.includes("://") || decoded.includes("\n") || decoded.includes("\r")) {
+  if (decoded.includes("\\") || decoded.includes("://") || /[\u0000-\u001F\u007F]/.test(decoded)) {
     return fallback;
   }
   try {

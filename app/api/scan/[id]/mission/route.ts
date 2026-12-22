@@ -1,3 +1,11 @@
+import {
+  assertSameOrigin,
+  hasControlChars,
+  MAX_PROMPT_CHARS,
+  MAX_URL_CHARS,
+  publicErrorMessage,
+  readJsonBody,
+} from "@/lib/http-security";
 import { executeMission } from "@/lib/mission-planner";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { resolveScan } from "@/lib/scan-response";
@@ -6,26 +14,32 @@ import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 export const maxDuration = 60;
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
+
   const { id } = await context.params;
   const ip = clientIp(request);
   const limited = rateLimit(`mission:${ip}`, 8, 60_000);
   if (!limited.allowed) {
-    return Response.json({ error: "Mission rate limit exceeded. Try again shortly." }, { status: 429 });
+    return Response.json(
+      { error: "Mission rate limit exceeded. Try again shortly." },
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
   }
 
-  let body: { prompt?: string; url?: string; scanToken?: string } = {};
-  try {
-    body = (await request.json()) as { prompt?: string; url?: string; scanToken?: string };
-  } catch {
-    return Response.json({ error: "JSON body with a prompt is required." }, { status: 400 });
-  }
+  const parsed = await readJsonBody<{ prompt?: string; url?: string; scanToken?: string }>(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
 
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   if (!prompt) {
     return Response.json({ error: "A mission prompt is required." }, { status: 400 });
   }
-  if (prompt.length > 400) {
-    return Response.json({ error: "Mission prompt is too long." }, { status: 400 });
+  if (prompt.length > MAX_PROMPT_CHARS || hasControlChars(prompt)) {
+    return Response.json({ error: "Mission prompt is invalid." }, { status: 400 });
+  }
+  if (typeof body.url === "string" && (body.url.length > MAX_URL_CHARS || hasControlChars(body.url))) {
+    return Response.json({ error: "URL is invalid." }, { status: 400 });
   }
 
   const scan = await resolveScan(id, body.scanToken);
@@ -42,7 +56,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const result = await executeMission({ prompt, url: safe.toString() });
     return Response.json(result);
   } catch (error) {
-    const message = error instanceof SsrfError ? error.message : error instanceof Error ? error.message : "Mission failed.";
+    const message = error instanceof SsrfError ? error.message : publicErrorMessage(error, "Mission failed.");
     return Response.json({ error: message }, { status: 400 });
   }
 }

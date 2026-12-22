@@ -1,7 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export function authSecret(): string {
-  return process.env.AUTH_SECRET || "dev-only-agentx-secret-change-me";
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET is required.");
+  }
+  return "dev-only-agentx-secret-change-me";
 }
 
 export function signPayload(payload: unknown, secret = authSecret()): string {

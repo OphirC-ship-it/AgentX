@@ -42,6 +42,9 @@ export function normalizeTargetUrl(input: string): URL {
   if (trimmed.length > 2048) {
     throw new SsrfError("URL is too long.");
   }
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) {
+    throw new SsrfError("URL is invalid.");
+  }
 
   const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
     ? trimmed
@@ -68,7 +71,7 @@ export function normalizeTargetUrl(input: string): URL {
 }
 
 export function assertSafeHostname(hostname: string): void {
-  const host = hostname.replace(/\.$/, "").toLowerCase();
+  const host = hostname.replace(/\.$/, "").toLowerCase().replace(/^\[|\]$/g, "");
   if (!host) {
     throw new SsrfError("Hostname is missing.");
   }
@@ -154,7 +157,7 @@ export function assertPublicIp(ip: string): void {
 }
 
 export async function resolvePublicAddresses(hostname: string): Promise<string[]> {
-  const host = hostname.replace(/\.$/, "").toLowerCase();
+  const host = hostname.replace(/\.$/, "").toLowerCase().replace(/^\[|\]$/g, "");
   assertSafeHostname(host);
 
   if (net.isIP(host)) {
@@ -216,7 +219,16 @@ function dohQuery(hostname: string, type: "A" | "AAAA"): Promise<string[]> {
       },
       (res) => {
         const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        let received = 0;
+        res.on("data", (chunk: Buffer) => {
+          received += chunk.length;
+          if (received > 64_000) {
+            req.destroy();
+            resolve([]);
+            return;
+          }
+          chunks.push(chunk);
+        });
         res.on("end", () => {
           try {
             const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {

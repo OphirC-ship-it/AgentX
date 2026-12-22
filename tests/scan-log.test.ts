@@ -157,7 +157,7 @@ describe("scan log API", () => {
     const created = await postScan(
       new Request("http://localhost/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ url: "https://example.com" }),
       }),
     );
@@ -169,7 +169,7 @@ describe("scan log API", () => {
     const failed = await postScan(
       new Request("http://localhost/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ url: "http://127.0.0.1" }),
       }),
     );
@@ -210,9 +210,10 @@ describe("scan log API", () => {
     const detail = await getLog(new Request("http://localhost/api/logs/scan-log-1"), {
       params: Promise.resolve({ id: "scan-log-1" }),
     });
-    const detailBody = (await detail.json()) as { log: { result: { url: string }; scanToken: string } };
+    const detailBody = (await detail.json()) as { log: { result: { url: string }; scanToken: string | null; userEmail: string | null } };
     expect(detailBody.log.result.url).toBe("https://example.com");
-    expect(detailBody.log.scanToken).toMatch(/^v1\./);
+    expect(detailBody.log.scanToken).toBeNull();
+    expect(detailBody.log.userEmail).toBeNull();
   });
 
   it("links the signed-in user email to the scan log", async () => {
@@ -227,6 +228,7 @@ describe("scan log API", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Origin: "http://localhost",
           cookie: `${SESSION_COOKIE}=${token}`,
         },
         body: JSON.stringify({ url: "https://example.com" }),
@@ -244,7 +246,7 @@ describe("scan log API", () => {
     await postScan(
       new Request("http://localhost/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
         body: JSON.stringify({ url: "https://example.com" }),
       }),
     );

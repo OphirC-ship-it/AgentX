@@ -1,12 +1,12 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { authSecret } from "@/lib/signed-token";
 import type { ScanRecord } from "@/lib/types";
 
 const TOKEN_PREFIX = "v1";
 const MAX_TOKEN_CHARS = 700_000;
 
 function secretKey(): Buffer {
-  const secret = process.env.AUTH_SECRET || "dev-only-agentx-secret-change-me";
-  return createHash("sha256").update(secret).digest();
+  return createHash("sha256").update(authSecret()).digest();
 }
 
 export function sealScan(scan: ScanRecord): string {

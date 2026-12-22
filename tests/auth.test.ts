@@ -199,7 +199,12 @@ describe("Google OAuth helpers", () => {
     expect(payload.user?.email).toBe("ada@example.com");
     expect(payload.user?.sub).toBe("google-sub-1");
 
-    const signedOut = await logout();
+    const signedOut = await logout(
+      new Request("https://agentx-alpha-ruddy.vercel.app/api/auth/logout", {
+        method: "POST",
+        headers: { Origin: "https://agentx-alpha-ruddy.vercel.app" },
+      }),
+    );
     expect(signedOut.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 
