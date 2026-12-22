@@ -1,22 +1,25 @@
 import {
   clampLimit,
   filterScanLogs,
+  redactScanLogDiagnostics,
   scanLogsToCsv,
   type ScanLogEntry,
 } from "@/lib/scan-log";
 import { listScanLogs, scanLogStorageMode } from "@/lib/scan-log-store";
+import { getSessionFromRequest } from "@/lib/session";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const format = url.searchParams.get("format");
   const includeResult = url.searchParams.get("includeResult") === "true" || format === "json";
   const limitParam = url.searchParams.get("limit");
+  const signedIn = Boolean(getSessionFromRequest(request)?.email);
   const logs = filterScanLogs(await listScanLogs(), {
     q: url.searchParams.get("q"),
     status: url.searchParams.get("status") || "all",
     limit: limitParam ? Number(limitParam) : format ? 500 : 100,
     includeResult,
-  });
+  }).map((entry) => redactScanLogDiagnostics(entry, signedIn));
   const storageMode = scanLogStorageMode();
 
   if (format === "csv") {

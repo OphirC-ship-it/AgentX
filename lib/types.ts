@@ -240,6 +240,77 @@ export type ScanSignals = {
   errors: string[];
 };
 
+export type ScanErrorDetails = {
+  kind: "tls-mismatch" | "tls-expired" | "tls-untrusted" | "dns" | "refused" | "timeout" | "generic";
+  headline: string;
+  explanation: string;
+  recommendation: string;
+  technical: string;
+  wwwUrl: string | null;
+};
+
+export type DiagnosticSeverity = "critical" | "high" | "medium" | "low" | "info";
+
+export type TlsIpStatus = "ok" | "cert_mismatch" | "cert_expired" | "tls_error" | "connect_error";
+
+export type TlsIpResult = {
+  ip: string;
+  family: "IPv4" | "IPv6";
+  status: TlsIpStatus;
+  subjectCN: string | null;
+  sanList: string[];
+  issuer: string | null;
+  validTo: string | null;
+  errorDetail: string | null;
+};
+
+export type RootCauseDiagnosis = {
+  issueType: string;
+  severity: DiagnosticSeverity;
+  headline: string;
+  whyBrowserLooksFine: string;
+  technicalExplanation: string;
+  impactSummary: string;
+  remediationSteps: string[];
+  verificationCommand: string | null;
+};
+
+export type TlsPoolReport = {
+  hostname: string;
+  port: number;
+  totalIps: number;
+  healthyIps: number;
+  brokenIps: number;
+  estimatedFailureRatePct: number;
+  results: TlsIpResult[];
+  diagnosis: RootCauseDiagnosis | null;
+};
+
+export type DeepDiagnosticIssue = RootCauseDiagnosis & {
+  id: string;
+  whatWeTested: string;
+  whatFailedAndWhy: string;
+  exactFix: string;
+};
+
+export type ScanDiagnostics = {
+  tlsPool: TlsPoolReport | null;
+  wwwTlsPool: TlsPoolReport | null;
+  deepDiagnostics: DeepDiagnosticIssue[];
+  healthySummary: string | null;
+};
+
+export type DiagnosticsPreview = {
+  hasIssues: boolean;
+  tlsHealthy: boolean | null;
+  warnings: Array<{
+    issueType: string;
+    severity: DiagnosticSeverity;
+    headline: string;
+    explanation: string;
+  }>;
+};
+
 export type ScanRecord = {
   id: string;
   url: string;
@@ -247,6 +318,8 @@ export type ScanRecord = {
   latencyMs: number;
   status: "ok" | "error";
   error: string | null;
+  errorDetails?: ScanErrorDetails | null;
+  diagnostics?: ScanDiagnostics | null;
   overallScore: number;
   subScores: SubScores;
   highlights: string[];
@@ -274,6 +347,8 @@ export type TeaserScan = {
   latencyMs: number;
   status: "ok" | "error";
   error: string | null;
+  errorDetails?: ScanErrorDetails | null;
+  diagnosticsPreview?: DiagnosticsPreview | null;
   overallScore: number;
   subScores: SubScores;
   highlights: string[];

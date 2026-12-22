@@ -1,0 +1,152 @@
+import { jsPDF } from "jspdf";
+import type { ScanRecord } from "@/lib/types";
+
+export type PdfBrandAssets = {
+  logoDataUrl?: string | null;
+  campfireDataUrl?: string | null;
+};
+
+export function pdfFileName(url: string, createdAt: string): string {
+  const host = hostnameOf(url).replace(/[^a-z0-9.-]+/gi, "-") || "site";
+  const day = createdAt.slice(0, 10) || new Date().toISOString().slice(0, 10);
+  return `agentx-audit-${host}-${day}.pdf`;
+}
+
+export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Uint8Array {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 40;
+  let y = 0;
+
+  const paintHeader = () => {
+    doc.setFillColor(0, 0, 0);
+    doc.rect(0, 0, pageWidth, 92, "F");
+    doc.setFillColor(41, 212, 232);
+    doc.rect(0, 92, pageWidth, 4, "F");
+    if (assets.logoDataUrl) {
+      try {
+        doc.addImage(assets.logoDataUrl, "PNG", margin, 18, 118, 28);
+      } catch {
+        // Keep the text header if the logo cannot be embedded.
+      }
+    }
+    if (assets.campfireDataUrl) {
+      try {
+        doc.addImage(assets.campfireDataUrl, "PNG", pageWidth - margin - 54, 16, 54, 44);
+      } catch {
+        // Decorative image is optional.
+      }
+    }
+    doc.setTextColor(245, 130, 32);
+    doc.setFontSize(9);
+    doc.text("McCann Digital  ·  The Agent & The Caveman", margin, 62);
+    doc.setTextColor(247, 251, 255);
+    doc.setFontSize(16);
+    doc.text("AgentX Readiness Audit", margin, 80);
+    y = 118;
+  };
+
+  const ensure = (needed: number) => {
+    if (y + needed < pageHeight - 48) return;
+    doc.addPage();
+    paintHeader();
+  };
+
+  const write = (text: string, size = 10, color: [number, number, number] = [30, 36, 48], gap = 8) => {
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+    const lineHeight = Math.ceil(size * 1.35);
+    const lines = doc.splitTextToSize(text, pageWidth - margin * 2) as string[];
+    for (const line of lines) {
+      ensure(lineHeight + 2);
+      doc.setFontSize(size);
+      doc.setTextColor(...color);
+      doc.text(line, margin, y);
+      y += lineHeight;
+    }
+    y += gap;
+  };
+
+  paintHeader();
+  write(scan.url, 12, [15, 23, 42], 8);
+  write(`Scanned ${new Date(scan.createdAt).toLocaleString()}  ·  ${scan.latencyMs} ms`, 9, [80, 90, 110], 12);
+  write(`Overall score: ${scan.overallScore}/100`, 14, [8, 47, 73], 8);
+  write(
+    `Access ${scan.subScores.access}  ·  Readability ${scan.subScores.readability}  ·  Metadata ${scan.subScores.metadata}  ·  Policy ${scan.subScores.policy}`,
+    10,
+    [51, 65, 85],
+    14,
+  );
+
+  write("Executive summary", 13, [15, 23, 42], 8);
+  for (const item of scan.highlights.slice(0, 6)) write(`• ${item}`, 10, [30, 36, 48], 6);
+
+  const diagnostics = scan.diagnostics;
+  write("Deep Technical & Root-Cause Analysis", 13, [15, 23, 42], 8);
+  if (!diagnostics) {
+    write("No deep diagnostics were recorded for this scan.", 10);
+  } else {
+    if (diagnostics.tlsPool) {
+      write(
+        diagnostics.tlsPool.diagnosis?.impactSummary ||
+          diagnostics.healthySummary ||
+          `TLS pool: ${diagnostics.tlsPool.healthyIps}/${diagnostics.tlsPool.totalIps} healthy.`,
+        10,
+        [30, 36, 48],
+        8,
+      );
+      write("IP  ·  Status  ·  Certificate CN  ·  SANs  ·  Detail", 9, [71, 85, 105], 6);
+      for (const row of diagnostics.tlsPool.results) {
+        write(
+          `${row.ip}  ·  ${row.status === "ok" ? "Healthy" : "Broken"}  ·  ${row.subjectCN || "n/a"}  ·  ${row.sanList.join(", ") || "n/a"}  ·  ${row.errorDetail || "Certificate matches host"}`,
+          8,
+          [30, 36, 48],
+          5,
+        );
+      }
+    } else {
+      write(diagnostics.healthySummary || "TLS pool audit was not applicable for this URL.", 10);
+    }
+
+    for (const issue of diagnostics.deepDiagnostics) {
+      write(issue.headline, 11, [15, 23, 42], 6);
+      write(`What we tested: ${issue.whatWeTested}`, 9, [51, 65, 85], 4);
+      write(`What failed & why: ${issue.whatFailedAndWhy}`, 9, [51, 65, 85], 4);
+      write(`Why you might not see it in a browser: ${issue.whyBrowserLooksFine}`, 9, [51, 65, 85], 4);
+      write(`Exact fix: ${issue.exactFix}`, 9, [51, 65, 85], 4);
+      if (issue.verificationCommand) write(`Verify: ${issue.verificationCommand}`, 8, [14, 116, 144], 8);
+    }
+  }
+
+  write("Agent access", 13, [15, 23, 42], 8);
+  for (const agent of scan.agents) {
+    write(`${agent.name} (${agent.vendor}) — ${agent.status}. ${agent.summary}`, 9, [30, 36, 48], 5);
+  }
+
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    doc.setPage(page);
+    doc.setFillColor(0, 0, 0);
+    doc.rect(0, pageHeight - 32, pageWidth, 32, "F");
+    doc.setTextColor(183, 194, 212);
+    doc.setFontSize(8);
+    doc.text("Generated by AgentX  ·  Powered by McCann Digital", margin, pageHeight - 14);
+    doc.text(`Page ${page} of ${pages}`, pageWidth - margin - 60, pageHeight - 14);
+  }
+
+  return new Uint8Array(doc.output("arraybuffer"));
+}
+
+export function pdfLooksValid(bytes: Uint8Array): boolean {
+  const header = String.fromCharCode(...bytes.slice(0, 5));
+  return header === "%PDF-" && bytes.byteLength > 200;
+}
+
+function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "site";
+  }
+}

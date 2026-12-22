@@ -7,16 +7,21 @@ import { headerValue, safeFetch, safeFetchOptional } from "@/lib/safe-fetch";
 import { scoreSignals } from "@/lib/scoring";
 import { declaredPolicyFor } from "@/lib/declared-policy";
 import { LIVE_UA_PROBES, probeUserAgents, withDeclaredPolicy } from "@/lib/ua-probe";
+import { formatScanError } from "@/lib/scan-error";
 import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
+import { apexWwwHostname, buildScanDiagnostics } from "@/lib/deep-diagnostics";
+import { auditTlsPool } from "@/lib/tls-diagnostics";
 import type {
   DiscoverySignals,
   HtmlSignals,
   HttpSignals,
   LlmsSignals,
   RobotsSignals,
+  ScanDiagnostics,
   ScanRecord,
   ScanSignals,
   SearchForAgentsSignals,
+  TlsPoolReport,
   WellKnownHit,
 } from "@/lib/types";
 
@@ -38,6 +43,8 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
   } catch (error) {
     return errorScan(id, input, started, requesterIp, error);
   }
+
+  const tlsAudit = startTlsAudits(url);
 
   try {
     const origin = url.origin;
@@ -135,6 +142,11 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       if (probe) signals.probes![target.id] = withDeclaredPolicy(probe, declaredPolicyFor(target.robotsToken, signals));
     }
     const scored = scoreSignals(signals);
+    const diagnostics = await finishDiagnostics(url.toString(), tlsAudit, signals);
+    const highlights = [...scored.highlights];
+    if (diagnostics.tlsPool?.diagnosis) {
+      highlights.unshift(diagnostics.tlsPool.diagnosis.impactSummary);
+    }
 
     return {
       id,
@@ -143,9 +155,10 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       latencyMs: Date.now() - started,
       status: "ok",
       error: null,
+      diagnostics,
       overallScore: scored.overallScore,
       subScores: scored.subScores,
-      highlights: scored.highlights,
+      highlights,
       agents: scored.agents,
       cloudflare: scored.cloudflare,
       actionability: html?.actionability ?? null,
@@ -153,8 +166,35 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       requesterIp,
     };
   } catch (error) {
-    return errorScan(id, url.toString(), started, requesterIp, error);
+    const diagnostics = await finishDiagnostics(url.toString(), tlsAudit, null);
+    return errorScan(id, url.toString(), started, requesterIp, error, diagnostics);
   }
+}
+
+function startTlsAudits(url: URL): Promise<{ tlsPool: TlsPoolReport | null; wwwTlsPool: TlsPoolReport | null }> {
+  if (url.protocol !== "https:") {
+    return Promise.resolve({ tlsPool: null, wwwTlsPool: null });
+  }
+  const port = url.port ? Number(url.port) : 443;
+  const wwwHost = apexWwwHostname(url.hostname);
+  return Promise.all([
+    auditTlsPool(url.hostname, { port }),
+    wwwHost ? auditTlsPool(wwwHost, { port }) : Promise.resolve(null),
+  ]).then(([tlsPool, wwwTlsPool]) => ({ tlsPool, wwwTlsPool }));
+}
+
+async function finishDiagnostics(
+  url: string,
+  tlsAudit: Promise<{ tlsPool: TlsPoolReport | null; wwwTlsPool: TlsPoolReport | null }>,
+  signals: ScanSignals | null,
+): Promise<ScanDiagnostics> {
+  const pools = await tlsAudit.catch(() => ({ tlsPool: null, wwwTlsPool: null }));
+  return buildScanDiagnostics({
+    url,
+    tlsPool: pools.tlsPool,
+    wwwTlsPool: pools.wwwTlsPool,
+    signals,
+  });
 }
 
 function errorScan(
@@ -163,9 +203,15 @@ function errorScan(
   started: number,
   requesterIp: string | null,
   error: unknown,
+  diagnostics: ScanDiagnostics | null = null,
 ): ScanRecord {
-  const message = error instanceof Error ? error.message : "Scan failed.";
   const ssrf = error instanceof SsrfError;
+  const details = ssrf ? null : formatScanError(error, url);
+  const message = ssrf
+    ? error instanceof Error
+      ? error.message
+      : "Scan failed."
+    : details?.explanation || "Scan failed.";
   return {
     id,
     url,
@@ -173,9 +219,11 @@ function errorScan(
     latencyMs: Date.now() - started,
     status: "error",
     error: message,
+    errorDetails: details,
+    diagnostics,
     overallScore: 0,
     subScores: { access: 0, readability: 0, metadata: 0, discovery: 0, policy: 0 },
-    highlights: [ssrf ? "The URL was rejected by the SSRF guard." : message],
+    highlights: [ssrf ? "The URL was rejected by the SSRF guard." : details?.headline || message],
     agents: [],
     cloudflare: undefined,
     actionability: null,

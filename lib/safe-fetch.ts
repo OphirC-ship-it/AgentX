@@ -36,6 +36,8 @@ export type SafeFetchResult = {
 const DEFAULT_TIMEOUT_MS = 8000;
 const DEFAULT_MAX_BYTES = 1_500_000;
 const DEFAULT_MAX_REDIRECTS = 5;
+export const MAX_IP_ATTEMPTS = 5;
+const FAILOVER_ATTEMPT_TIMEOUT_MS = 3500;
 
 export async function safeFetch(
   input: string,
@@ -122,9 +124,43 @@ type RawResponse = {
   bytes: number;
 };
 
+export function isFailoverError(error: unknown): boolean {
+  const code = error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : "";
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const haystack = `${code} ${message}`;
+  return /ERR_TLS|CERT_|SSL|TLS|certificate|altnames|handshake|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ESOCKETTIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|EAI_AGAIN|Request timed out|timed out/i.test(
+    haystack,
+  );
+}
+
 async function requestOnce(url: URL, options: RequestOnceOptions): Promise<RawResponse> {
-  const addresses = await resolvePublicAddresses(url.hostname);
-  const address = addresses[0];
+  const addresses = (await resolvePublicAddresses(url.hostname)).slice(0, MAX_IP_ATTEMPTS);
+  if (!addresses.length) {
+    throw new Error("Hostname could not be resolved.");
+  }
+
+  const started = Date.now();
+  let lastError: unknown;
+  for (let index = 0; index < addresses.length; index += 1) {
+    const remaining = options.timeoutMs - (Date.now() - started);
+    if (remaining <= 0) {
+      throw lastError instanceof Error ? lastError : new Error("Request timed out.");
+    }
+    const attemptsLeft = addresses.length - index;
+    const attemptTimeout = Math.min(remaining, Math.max(FAILOVER_ATTEMPT_TIMEOUT_MS, Math.ceil(remaining / attemptsLeft)));
+    try {
+      return await requestAddress(url, addresses[index], { ...options, timeoutMs: attemptTimeout });
+    } catch (error) {
+      lastError = error;
+      const canRetry = index < addresses.length - 1 && isFailoverError(error);
+      if (!canRetry) throw error;
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("Request failed.");
+}
+
+async function requestAddress(url: URL, address: string, options: RequestOnceOptions): Promise<RawResponse> {
   const family = address.includes(":") ? 6 : 4;
   const isHttps = url.protocol === "https:";
   const transport = isHttps ? https : http;

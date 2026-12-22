@@ -8,12 +8,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ScanForm } from "@/components/ScanForm";
 import { CloudflarePolicyReport } from "@/components/CloudflareReport";
+import { DeepDiagnosticsReport } from "@/components/DeepDiagnosticsReport";
+import { DiagnosticsPreviewCard } from "@/components/DiagnosticsPreviewCard";
+import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { E2EPanel } from "@/components/E2EPanel";
 import { ScoreGauge, StatusBadge } from "@/components/ScoreGauge";
 import { cacheFullScan, cacheScan, readCachedScan } from "@/lib/scan-cache";
 import { readLocalScanLog } from "@/lib/scan-log-client";
+import { formatScanError } from "@/lib/scan-error";
 import { scanPath } from "@/lib/scan-path";
-import type { ActionabilitySignals, AgentReport, ObservedHttp, ScanRecord, SubScores, TeaserScan } from "@/lib/types";
+import type { ActionabilitySignals, AgentReport, ObservedHttp, ScanErrorDetails, ScanRecord, SubScores, TeaserScan } from "@/lib/types";
 
 type ScanPayload = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
 
@@ -46,6 +50,15 @@ export function ScanView({ id }: { id: string }) {
             latencyMs: logged.durationMs,
             status: logged.status === "error" ? "error" : "ok",
             error: logged.errorMessage,
+            diagnosticsPreview: logged.result?.diagnostics
+              ? {
+                  hasIssues: (logged.result.diagnostics.deepDiagnostics?.length ?? 0) > 0,
+                  tlsHealthy: logged.result.diagnostics.tlsPool
+                    ? logged.result.diagnostics.tlsPool.brokenIps === 0
+                    : null,
+                  warnings: [],
+                }
+              : null,
             overallScore: logged.score ?? 0,
             subScores: logged.result?.subScores ?? { access: 0, readability: 0, metadata: 0, discovery: 0, policy: 0 },
             highlights: logged.result?.highlights ?? [],
@@ -223,13 +236,32 @@ export function ScanView({ id }: { id: string }) {
             </p>
           </div>
         </div>
-        <Link href="/" className="btn btn-ghost">
-          Scan another URL
-        </Link>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          {!locked ? <DownloadPdfButton scan={scan as ScanRecord} /> : null}
+          <Link href="/" className="btn btn-ghost">
+            Scan another URL
+          </Link>
+        </div>
       </div>
 
+      {locked && scan.diagnosticsPreview?.hasIssues ? (
+        <DiagnosticsPreviewCard
+          preview={scan.diagnosticsPreview}
+          scanId={scan.id}
+          scanUrl={scan.url}
+          googleOAuthConfigured={googleOAuthConfigured}
+          demoAuthEnabled={demoAuthEnabled}
+        />
+      ) : null}
+
       {scan.status === "error" ? (
-        <div className="card p-6 text-[#fb7185]">{scan.error}</div>
+        <>
+          <ScanErrorCard
+            url={scan.url}
+            details={scan.errorDetails ?? formatScanError(scan.error || "Scan failed.", scan.url)}
+          />
+          {!locked ? <DeepDiagnosticsReport diagnostics={(scan as ScanRecord).diagnostics} /> : null}
+        </>
       ) : (
         <>
           <section className="card grid gap-6 p-6 md:grid-cols-[180px_1fr] md:items-center">
@@ -246,6 +278,7 @@ export function ScanView({ id }: { id: string }) {
           </section>
 
           <MethodologyCard />
+          {!locked ? <DeepDiagnosticsReport diagnostics={(scan as ScanRecord).diagnostics} /> : null}
           <ActionabilityCard actionability={scan.actionability ?? (!locked ? (scan as ScanRecord).signals?.html?.actionability : null)} />
 
           {scan.cloudflare ? <CloudflarePolicyReport report={scan.cloudflare} locked={locked} /> : null}
@@ -274,7 +307,7 @@ export function ScanView({ id }: { id: string }) {
               <h2 className="text-xl font-semibold">Unlock the full per-agent report</h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-[#b7c2d4]">
                 Sign in with Google to see exact robots.txt rules, WAF evidence, JavaScript-shell findings,
-                fix recommendations, and the E2E agent flow tester.
+                deep TLS/DNS root-cause analysis, the downloadable PDF report, fix recommendations, and the E2E agent flow tester.
               </p>
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <GoogleSignInButton returnTo={scanPath(scan.id, scan.url)} configured={googleOAuthConfigured} />
@@ -295,6 +328,65 @@ export function ScanView({ id }: { id: string }) {
       )}
     </div>
   );
+}
+
+function ScanErrorCard({ url, details }: { url: string; details: ScanErrorDetails }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+
+  async function tryWww() {
+    if (!details.wwwUrl) return;
+    setPending(true);
+    setRetryError(null);
+    try {
+      const response = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: details.wwwUrl }),
+      });
+      const data = (await response.json()) as TeaserScan & { id?: string; scanToken?: string; error?: string };
+      if (!response.ok || !data.id || !data.scanToken) {
+        throw new Error(data.error || "Could not scan the www address.");
+      }
+      cacheScan({
+        id: data.id,
+        scanToken: data.scanToken,
+        teaser: { ...data, locked: true },
+      });
+      router.push(scanPath(data.id, data.url || details.wwwUrl));
+    } catch (err) {
+      setRetryError(err instanceof Error ? err.message : "Could not scan the www address.");
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="card p-6">
+      <p className="text-sm uppercase tracking-[0.16em] text-[#f58220]">Scan error</p>
+      <h2 className="mt-2 text-2xl font-semibold text-white">{details.headline}</h2>
+      <p className="mt-3 max-w-3xl text-sm leading-6 text-[#d5deea]">{plain(details.explanation)}</p>
+      <p className="mt-3 max-w-3xl text-sm leading-6 text-[#b7c2d4]">
+        <span className="font-semibold text-white">What to fix: </span>
+        {plain(details.recommendation)}
+      </p>
+      {details.wwwUrl ? (
+        <button className="btn btn-primary mt-5" type="button" disabled={pending} onClick={() => void tryWww()}>
+          {pending ? "Scanning…" : `Try ${details.wwwUrl}`}
+        </button>
+      ) : null}
+      {retryError ? <p className="mt-3 text-sm text-[#fb7185]">{retryError}</p> : null}
+      <details className="mt-5 rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-[#b7c2d4]">
+        <summary className="cursor-pointer text-[#d5deea]">Technical details</summary>
+        <p className="mt-2 break-all font-mono text-xs leading-5">{details.technical}</p>
+        <p className="mt-2 break-all text-xs">Scanned URL: {url}</p>
+      </details>
+    </section>
+  );
+}
+
+function plain(value: string): string {
+  return value.replaceAll("`", "");
 }
 
 function MethodologyCard() {

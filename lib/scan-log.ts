@@ -183,6 +183,11 @@ export function stripResult(entry: ScanLogEntry): ScanLogEntry {
   return { ...entry, result: null };
 }
 
+export function redactScanLogDiagnostics(entry: ScanLogEntry, signedIn: boolean): ScanLogEntry {
+  if (signedIn || !entry.result) return entry;
+  return { ...entry, result: { ...entry.result, diagnostics: null } };
+}
+
 export function clampLimit(limit: number | null | undefined, fallback = 100): number {
   if (limit == null || Number.isNaN(limit)) return fallback;
   return Math.max(1, Math.min(SCAN_LOG_LIMIT, Math.floor(limit)));

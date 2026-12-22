@@ -54,6 +54,8 @@ export function ScanForm() {
           latencyMs: data.latencyMs,
           status: data.status,
           error: data.error,
+          errorDetails: data.errorDetails ?? null,
+          diagnosticsPreview: data.diagnosticsPreview ?? null,
           overallScore: data.overallScore,
           subScores: data.subScores,
           highlights: data.highlights,

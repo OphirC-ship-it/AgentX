@@ -3,6 +3,7 @@ import { buildCloudflareReport, cloudflareHighlights, toCloudflareTeaser } from 
 import { mergeContentSignals } from "@/lib/content-signal";
 import { declaredPolicyFor } from "@/lib/declared-policy";
 import { ACCESS_AGENT_TOKENS, TRAINING_AGENT_TOKENS } from "@/lib/ua-probe";
+import { toDiagnosticsPreview } from "@/lib/deep-diagnostics";
 import type {
   AgentReport,
   AgentStatus,
@@ -64,6 +65,8 @@ export function toTeaser(scan: ScanRecord): TeaserScan {
     latencyMs: scan.latencyMs,
     status: scan.status,
     error: scan.error,
+    errorDetails: scan.errorDetails ?? null,
+    diagnosticsPreview: toDiagnosticsPreview(scan.diagnostics),
     overallScore: scan.overallScore,
     subScores: scan.subScores,
     highlights: scan.highlights,

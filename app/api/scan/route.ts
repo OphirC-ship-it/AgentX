@@ -1,6 +1,6 @@
 import { analyzeUrl } from "@/lib/analyzer";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { buildScanLogEntry, scanLogFromRecord, type ScanLogEntry } from "@/lib/scan-log";
+import { buildScanLogEntry, redactScanLogDiagnostics, scanLogFromRecord, type ScanLogEntry } from "@/lib/scan-log";
 import { appendScanLog } from "@/lib/scan-log-store";
 import { sealScan } from "@/lib/scan-token";
 import { getSessionFromRequest } from "@/lib/session";
@@ -91,7 +91,10 @@ export async function POST(request: Request) {
 
   const scan = await analyzeUrl(body.url, ip);
   if (scan.status === "error" && scan.error && /not allowed|blocked|Only http|credentials|ports|Numeric|resolved/i.test(scan.error)) {
-    const log = await recordScanLog(scanLogFromRecord(scan, null, Date.now() - started, userEmail));
+    const log = redactScanLogDiagnostics(
+      await recordScanLog(scanLogFromRecord(scan, null, Date.now() - started, userEmail)),
+      Boolean(userEmail),
+    );
     return Response.json({ error: scan.error, log }, { status: 400 });
   }
 
@@ -102,7 +105,10 @@ export async function POST(request: Request) {
   }
 
   const scanToken = sealScan(scan);
-  const log = await recordScanLog(scanLogFromRecord(scan, scanToken, Date.now() - started, userEmail));
+  const log = redactScanLogDiagnostics(
+    await recordScanLog(scanLogFromRecord(scan, scanToken, Date.now() - started, userEmail)),
+    Boolean(userEmail),
+  );
 
   return Response.json({
     ...toTeaser(scan),

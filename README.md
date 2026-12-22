@@ -6,7 +6,7 @@ AgentX is the AI Agent Readiness & Compatibility Checker. It scans a public webs
 
 - Free URL scan with an overall Agent Readiness Score (0–100) and sub-scores
 - High-level compatibility indications for GPTBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Google-Extended, Grok/xAI, and headless browser agents
-- Google Sign-In gate for the full per-agent report and E2E flow tester
+- Google Sign-In gate for the full per-agent report, deep TLS/DNS root-cause analysis, branded PDF download, and E2E flow tester
 - Local/preview **Demo Sign-In** when Google OAuth is not configured, or when `ENABLE_DEMO_AUTH=true`
 - Basic `/admin` overview of scans, E2E runs, latency, and quota usage
 
