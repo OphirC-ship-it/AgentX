@@ -19,6 +19,7 @@ export type SafeFetchOptions = {
   method?: "GET" | "HEAD";
   accept?: string;
   headers?: Record<string, string>;
+  truncate?: boolean;
 };
 
 export type SafeFetchResult = {
@@ -62,6 +63,7 @@ export async function safeFetch(
       maxBytes,
       accept: options.accept,
       headers: options.headers,
+      truncate: options.truncate,
     });
 
     if (isRedirectStatus(response.status)) {
@@ -110,6 +112,7 @@ type RequestOnceOptions = {
   maxBytes: number;
   accept?: string;
   headers?: Record<string, string>;
+  truncate?: boolean;
 };
 
 type RawResponse = {
@@ -128,6 +131,7 @@ async function requestOnce(url: URL, options: RequestOnceOptions): Promise<RawRe
   const port = url.port ? Number(url.port) : isHttps ? 443 : 80;
 
   return new Promise((resolve, reject) => {
+    let settled = false;
     const req = transport.request(
       {
         host: address,
@@ -150,12 +154,49 @@ async function requestOnce(url: URL, options: RequestOnceOptions): Promise<RawRe
         const chunks: Buffer[] = [];
         let received = 0;
         let aborted = false;
+        const finish = (
+          parts: Buffer[],
+          status: number,
+          headers: http.IncomingHttpHeaders,
+          limit: number,
+        ) => {
+          if (settled) return;
+          settled = true;
+          try {
+            const raw = Buffer.concat(parts).subarray(0, limit);
+            let decoded: Buffer = Buffer.from(raw);
+            try {
+              decoded = decodeBody(raw, headers["content-encoding"]);
+            } catch {
+              decoded = raw;
+            }
+            if (decoded.length > limit && !options.truncate) {
+              reject(new Error("Response exceeded the size limit."));
+              return;
+            }
+            const body = decoded.subarray(0, limit);
+            resolve({
+              status,
+              headers: flattenHeaders(headers),
+              body: body.toString("utf8"),
+              bytes: body.length,
+            });
+          } catch (error) {
+            reject(error);
+          }
+        };
 
         res.on("data", (chunk: Buffer) => {
           received += chunk.length;
           if (received > options.maxBytes) {
+            const overflow = received - options.maxBytes;
+            chunks.push(chunk.subarray(0, Math.max(0, chunk.length - overflow)));
             aborted = true;
             req.destroy();
+            if (options.truncate) {
+              finish(chunks, res.statusCode ?? 0, res.headers, options.maxBytes);
+              return;
+            }
             reject(new Error("Response exceeded the size limit."));
             return;
           }
@@ -164,32 +205,17 @@ async function requestOnce(url: URL, options: RequestOnceOptions): Promise<RawRe
 
         res.on("end", () => {
           if (aborted) return;
-          try {
-            const raw = Buffer.concat(chunks);
-            const decoded = decodeBody(raw, res.headers["content-encoding"]);
-            if (decoded.length > options.maxBytes) {
-              reject(new Error("Response exceeded the size limit."));
-              return;
-            }
-            resolve({
-              status: res.statusCode ?? 0,
-              headers: flattenHeaders(res.headers),
-              body: decoded.toString("utf8"),
-              bytes: decoded.length,
-            });
-          } catch (error) {
-            reject(error);
-          }
+          finish(chunks, res.statusCode ?? 0, res.headers, options.maxBytes);
         });
       },
     );
 
     req.on("timeout", () => {
       req.destroy();
-      reject(new Error("Request timed out."));
+      if (!settled) reject(new Error("Request timed out."));
     });
     req.on("error", (error) => {
-      reject(error);
+      if (!settled) reject(error);
     });
     req.end();
   });

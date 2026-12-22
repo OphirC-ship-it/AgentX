@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cacheScan } from "@/lib/scan-cache";
+import { scanPath } from "@/lib/scan-path";
 import { buildScanLogEntry, type ScanLogEntry } from "@/lib/scan-log";
 import { saveLocalScanLog } from "@/lib/scan-log-client";
 import type { TeaserScan } from "@/lib/types";
@@ -61,7 +62,7 @@ export function ScanForm() {
           locked: true,
         },
       });
-      router.push(`/scan/${data.id}`);
+      router.push(scanPath(data.id, data.url || url));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed.");
     } finally {

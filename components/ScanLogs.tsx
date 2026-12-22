@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { cacheScan } from "@/lib/scan-cache";
+import { scanPath } from "@/lib/scan-path";
 import {
   filterScanLogs,
   mergeScanLogs,
@@ -96,7 +97,7 @@ export function ScanLogs() {
       scanToken: entry.scanToken,
       teaser: teaserFromLog(entry),
     });
-    router.push(`/scan/${entry.id}`);
+    router.push(scanPath(entry.id, entry.targetUrl));
   }
 
   function download(kind: "csv" | "json") {

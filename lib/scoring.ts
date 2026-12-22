@@ -1,15 +1,25 @@
 import { AGENTS } from "@/lib/agents";
 import { buildCloudflareReport, cloudflareHighlights, toCloudflareTeaser } from "@/lib/cloudflare";
 import { mergeContentSignals } from "@/lib/content-signal";
+import { declaredPolicyFor } from "@/lib/declared-policy";
+import { ACCESS_AGENT_TOKENS, TRAINING_AGENT_TOKENS } from "@/lib/ua-probe";
 import type {
   AgentReport,
   AgentStatus,
   CloudflareReport,
+  ObservedHttp,
   ScanSignals,
   SubScores,
   TeaserScan,
   ScanRecord,
 } from "@/lib/types";
+
+export const SCORE_WEIGHTS = {
+  access: 0.35,
+  readability: 0.3,
+  metadata: 0.25,
+  policy: 0.1,
+} as const;
 
 export function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
@@ -31,11 +41,10 @@ export function scoreSignals(signals: ScanSignals): {
   };
 
   let overallScore = clampScore(
-    subScores.access * 0.3 +
-      subScores.readability * 0.25 +
-      subScores.metadata * 0.2 +
-      subScores.discovery * 0.1 +
-      subScores.policy * 0.15,
+    subScores.access * SCORE_WEIGHTS.access +
+      subScores.readability * SCORE_WEIGHTS.readability +
+      subScores.metadata * SCORE_WEIGHTS.metadata +
+      subScores.policy * SCORE_WEIGHTS.policy,
   );
   if (signals.http.challenge || signals.http.status >= 400) {
     overallScore = Math.min(overallScore, 39);
@@ -63,24 +72,31 @@ export function toTeaser(scan: ScanRecord): TeaserScan {
       name: agent.name,
       status: agent.status,
       summary: agent.summary,
+      declaredPolicy: agent.declaredPolicy,
+      observedHttp: agent.observedHttp,
+      enforcementGap: agent.enforcementGap,
     })),
     cloudflare: scan.cloudflare ? toCloudflareTeaser(scan.cloudflare) : undefined,
+    actionability: scan.actionability ?? scan.signals?.html?.actionability ?? null,
     locked: true,
   };
 }
 
 function scoreAccess(signals: ScanSignals): number {
   let score = 100;
-  const { http, robots } = signals;
+  const { http } = signals;
   if (http.status >= 400) score -= 45;
   if (http.status === 0) score -= 60;
   if (http.challenge) score -= 40;
-  if (!robots.present) score -= 8;
-  const gpt = robots.agents.GPTBot;
-  if (gpt && !gpt.allowed) score -= 18;
-  const wildcardBlocked = Object.values(robots.agents).filter((item) => !item.allowed).length;
-  score -= Math.min(24, wildcardBlocked * 3);
-  if (http.status >= 200 && http.status < 300 && !http.challenge) score += 0;
+
+  for (const token of ACCESS_AGENT_TOKENS) {
+    const declared = declaredPolicyFor(token, signals);
+    const probe = probeForToken(token, signals);
+    if (declared === "Blocked") score -= 8;
+    if (probe && (probe.observedHttp.status !== 200 || probe.observedHttp.challenge || probe.observedHttp.blocked)) {
+      score -= 8;
+    }
+  }
   return clampScore(score);
 }
 
@@ -109,10 +125,7 @@ function scoreMetadata(signals: ScanSignals): number {
   if (html?.openGraph.length) score += 14;
   if (html?.metaDescription) score += 8;
   if (html?.hasCanonical) score += 6;
-  if (signals.discovery.sitemap.present) score += 14;
-  if (signals.llms.llmsTxt.present) score += 12;
-  if (signals.llms.llmsTxt.structured) score += 8;
-  if (signals.llms.llmsFullTxt.present) score += 4;
+  if (signals.discovery.sitemap.present) score += 16;
   return clampScore(score);
 }
 
@@ -129,27 +142,51 @@ function scoreDiscovery(signals: ScanSignals): number {
 }
 
 function scorePolicy(signals: ScanSignals): number {
-  let score = 88;
+  let score = 100;
   const robotsTag = (signals.http.xRobotsTag || "").toLowerCase();
-  if (robotsTag.includes("noindex") || robotsTag.includes("none")) score -= 25;
-  if (robotsTag.includes("noai") || robotsTag.includes("noimageai")) score -= 30;
   const contentSignal = mergeContentSignals(signals.robots.rawPreview, signals.http.contentSignal);
-  if (contentSignal.aiTrain === "no" || contentSignal.aiInput === "no" || contentSignal.search === "no") score -= 18;
-  if (contentSignal.use === "immediate") score -= 8;
-  if (signals.robots.agents["__usage_ai-training"] && !signals.robots.agents["__usage_ai-training"].allowed) score -= 10;
-  if (signals.cloudflare?.botPreferenceSync.detected) score += 4;
-  const delays = Object.values(signals.robots.agents)
-    .map((item) => item.crawlDelay)
-    .filter((value): value is number => typeof value === "number");
+  const userAgentBlocked = ACCESS_AGENT_TOKENS.some((token) => declaredPolicyFor(token, signals) === "Blocked");
+  if ((robotsTag.includes("noindex") || robotsTag.includes("none") || robotsTag.includes("noai")) && userAgentBlocked) {
+    score -= 28;
+  } else if (robotsTag.includes("noindex") || robotsTag.includes("none")) {
+    score -= 12;
+  }
+  if (contentSignal.search === "no" || contentSignal.aiInput === "no") score -= 16;
+  if (signals.cloudflare?.botPreferenceSync.detected) score += 0;
+  const delays = ACCESS_AGENT_TOKENS.map((token) => signals.robots.agents[token]?.crawlDelay).filter(
+    (value): value is number => typeof value === "number",
+  );
   if (delays.some((value) => value >= 10)) score -= 12;
   if (signals.http.challenge) score -= 25;
   if (!signals.http.securityHeaders.length) score -= 4;
+  if (!signals.robots.present) score -= 6;
   return clampScore(score);
+}
+
+function probeForToken(token: string, signals: ScanSignals) {
+  return Object.values(signals.probes ?? {}).find((probe) => probe.name === token || probe.id === token.toLowerCase()) ?? null;
+}
+
+function isTrainingAgent(agentId: string, token: string): boolean {
+  return (
+    (TRAINING_AGENT_TOKENS as readonly string[]).includes(token) ||
+    agentId === "gptbot" ||
+    agentId === "claudebot" ||
+    agentId === "google-extended" ||
+    agentId === "ccbot" ||
+    agentId === "meta-externalagent" ||
+    agentId === "bytespider"
+  );
 }
 
 function buildAgentReport(agentId: string, signals: ScanSignals): AgentReport {
   const agent = AGENTS.find((item) => item.id === agentId)!;
   const robots = signals.robots.agents[agent.userAgents[0]] ?? signals.robots.agents[agent.id] ?? null;
+  const declaredPolicy = declaredPolicyFor(agent.userAgents[0], signals);
+  const probe = signals.probes?.[agent.id] ?? probeForToken(agent.userAgents[0], signals);
+  const observedHttp: ObservedHttp | null = probe?.observedHttp ?? null;
+  const enforcementGap = Boolean(probe?.enforcementGap);
+  const training = isTrainingAgent(agent.id, agent.userAgents[0]);
   const works: string[] = [];
   const fails: string[] = [];
   const recommendations: string[] = [];
@@ -168,11 +205,19 @@ function buildAgentReport(agentId: string, signals: ScanSignals): AgentReport {
   }
 
   if (agent.kind !== "browser") {
-    if (robots && !robots.allowed) {
+    if (declaredPolicy === "Blocked" || (robots && !robots.allowed)) {
       status = "Blocked";
-      blockedAt = `robots.txt ${robots.matchedRule ?? "Disallow"} for ${robots.userAgent} (${robots.group} group)`;
+      blockedAt = robots && !robots.allowed
+        ? `robots.txt ${robots.matchedRule ?? "Disallow"} for ${robots.userAgent} (${robots.group} group)`
+        : `Declared policy blocks ${agent.userAgents[0]}.`;
       fails.push(blockedAt);
-      recommendations.push(`Update robots.txt to Allow ${agent.userAgents[0]} on public paths if you want this agent to read the site.`);
+      if (training) {
+        recommendations.push(
+          "Blocking AI training crawlers is a valid policy and does not reduce the readiness score. Search and user agents are scored separately.",
+        );
+      } else {
+        recommendations.push(`Update robots.txt or Content-Signal rules if you want ${agent.userAgents[0]} to read public paths.`);
+      }
     } else if (robots?.allowed) {
       works.push(
         robots.matchedRule
@@ -233,10 +278,23 @@ function buildAgentReport(agentId: string, signals: ScanSignals): AgentReport {
     recommendations.push("Give buttons, inputs, and icon controls accessible names.");
   }
 
-  if (!signals.llms.llmsTxt.present) {
-    recommendations.push("Publish /llms.txt with a short site summary and links to key pages.");
-  } else {
-    works.push("llms.txt is present.");
+  if (observedHttp) {
+    works.push(
+      `Live ${agent.name} probe returned HTTP ${observedHttp.status}${observedHttp.challenge ? " with a challenge" : ""}.`,
+    );
+    if (observedHttp.blocked && status !== "Blocked") {
+      status = "Partial";
+      fails.push(`Live User-Agent probe did not receive a clean HTTP 200 for ${agent.name}.`);
+    }
+  }
+  if (enforcementGap) {
+    fails.push(
+      "Declared blocked in robots.txt, but server returned HTTP 200 to this User-Agent — declarative only, not enforced at edge/WAF.",
+    );
+  }
+
+  if (signals.llms.llmsTxt.present) {
+    works.push("llms.txt is present as an optional agent protocol.");
   }
 
   if (status === "Works" && fails.length) status = "Partial";
@@ -263,6 +321,10 @@ function buildAgentReport(agentId: string, signals: ScanSignals): AgentReport {
     blockedAt,
     recommendations: [...new Set(recommendations)].slice(0, 6),
     robots,
+    declaredPolicy,
+    observedHttp,
+    enforcementGap,
+    probeUserAgent: probe?.userAgent ?? null,
   };
 }
 
@@ -280,20 +342,32 @@ function buildHighlights(
     highlights.push(`Homepage returned HTTP ${signals.http.status} in ${signals.http.latencyMs} ms.`);
   }
   if (signals.robots.present) {
-    const blocked = agents.filter((agent) => agent.robots && !agent.robots.allowed).map((agent) => agent.name);
+    const blockedAccess = agents
+      .filter((agent) => (ACCESS_AGENT_TOKENS as readonly string[]).includes(agent.userAgents[0]) && agent.declaredPolicy === "Blocked")
+      .map((agent) => agent.name);
+    const blockedTraining = agents
+      .filter((agent) => isTrainingAgent(agent.id, agent.userAgents[0]) && agent.declaredPolicy === "Blocked")
+      .map((agent) => agent.name);
     highlights.push(
-      blocked.length
-        ? `robots.txt blocks ${blocked.join(", ")}.`
-        : "robots.txt does not explicitly block the major AI crawlers checked.",
+      blockedAccess.length
+        ? `Declared policy blocks search or user agents: ${blockedAccess.join(", ")}.`
+        : "Declared policy allows the search and user agents checked.",
     );
+    if (blockedTraining.length) {
+      highlights.push(`Training crawlers blocked by declared policy: ${blockedTraining.join(", ")}. This does not reduce the readiness score.`);
+    }
   } else {
     highlights.push("No robots.txt was found.");
   }
   highlights.push(
     signals.llms.llmsTxt.present
-      ? "llms.txt is published."
-      : "llms.txt is missing.",
+      ? "Optional protocol llms.txt is published."
+      : "Optional agent protocols such as llms.txt are not required for the core score.",
   );
+  const gaps = agents.filter((agent) => agent.enforcementGap).map((agent) => agent.name);
+  if (gaps.length) {
+    highlights.push(`Declarative-only blocks detected for ${gaps.join(", ")}: robots.txt says blocked, live probe returned HTTP 200.`);
+  }
   if (signals.html?.jsShell) highlights.push("The HTML looks like a JavaScript shell with little server-rendered text.");
   else if (signals.html) highlights.push("The homepage includes server-rendered text agents can read.");
   highlights.push(...cloudflareHighlights(cloudflare));

@@ -5,6 +5,8 @@ import { analyzeHtml, analyzeLlmsTxt, detectChallenge, looksLikeJson, looksLikeO
 import { evaluateRobots, parseRobots } from "@/lib/robots";
 import { headerValue, safeFetch, safeFetchOptional } from "@/lib/safe-fetch";
 import { scoreSignals } from "@/lib/scoring";
+import { declaredPolicyFor } from "@/lib/declared-policy";
+import { LIVE_UA_PROBES, probeUserAgents, withDeclaredPolicy } from "@/lib/ua-probe";
 import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import type {
   DiscoverySignals,
@@ -45,6 +47,12 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
     });
 
+    const baselineChallenge = detectChallenge(homepage.status, homepage.headers, homepage.body);
+    const probePromise = probeUserAgents(url.toString(), {
+      status: homepage.status,
+      challenge: baselineChallenge.length > 0,
+    });
+
     const [
       robotsRes,
       llmsRes,
@@ -56,6 +64,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       openApiRes,
       swaggerRes,
       searchRes,
+      rawProbes,
     ] = await Promise.all([
       safeFetchOptional(`${origin}/robots.txt`, { timeoutMs: 5000, maxBytes: 500_000, accept: "text/plain,*/*" }),
       safeFetchOptional(`${origin}/llms.txt`, { timeoutMs: 5000, maxBytes: 200_000, accept: "text/plain,text/markdown,*/*" }),
@@ -71,9 +80,10 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
         maxBytes: 80_000,
         accept: "text/markdown,text/plain,*/*",
       }),
+      probePromise,
     ]);
 
-    const challengeReasons = detectChallenge(homepage.status, homepage.headers, homepage.body);
+    const challengeReasons = baselineChallenge;
     const http = toHttpSignals(homepage, challengeReasons);
     const html = homepage.body && looksLikeHtml(homepage) ? analyzeHtml(homepage.body) : null;
     const robots = toRobotsSignals(robotsRes);
@@ -117,8 +127,13 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       llms,
       discovery,
       cloudflare,
+      probes: rawProbes,
       errors: [],
     };
+    for (const target of LIVE_UA_PROBES) {
+      const probe = signals.probes?.[target.id];
+      if (probe) signals.probes![target.id] = withDeclaredPolicy(probe, declaredPolicyFor(target.robotsToken, signals));
+    }
     const scored = scoreSignals(signals);
 
     return {
@@ -133,6 +148,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       highlights: scored.highlights,
       agents: scored.agents,
       cloudflare: scored.cloudflare,
+      actionability: html?.actionability ?? null,
       signals,
       requesterIp,
     };
@@ -162,6 +178,7 @@ function errorScan(
     highlights: [ssrf ? "The URL was rejected by the SSRF guard." : message],
     agents: [],
     cloudflare: undefined,
+    actionability: null,
     signals: null,
     requesterIp,
   };

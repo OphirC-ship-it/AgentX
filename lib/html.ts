@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import type { HtmlSignals } from "@/lib/types";
+import type { ActionabilitySignals, HtmlSignals } from "@/lib/types";
 
 const CHALLENGE_PATTERNS = [
   /just a moment/i,
@@ -94,6 +94,8 @@ export function analyzeHtml(html: string): HtmlSignals {
     if (!$(el).attr("alt")) imagesMissingAlt += 1;
   });
 
+  const actionability = detectActionability($);
+
   $("script, style, noscript, svg, template").remove();
   const text = $("body").text().replace(/\s+/g, " ").trim();
   const textLength = text.length;
@@ -122,7 +124,56 @@ export function analyzeHtml(html: string): HtmlSignals {
     imagesMissingAlt,
     unlabeledControls,
     openApiHints: [...new Set(openApiHints)].slice(0, 8),
+    actionability,
   };
+}
+
+export function detectActionability($: cheerio.CheerioAPI): ActionabilitySignals {
+  const formCount = $("form").length;
+  const inputCount = $("input, textarea, select").length;
+  const submitCount = $("button[type='submit'], input[type='submit'], button:not([type])").length;
+  const mailto = uniqueLinks($, "mailto:");
+  const tel = uniqueLinks($, "tel:");
+  return {
+    formCount,
+    inputCount,
+    submitCount,
+    mailto,
+    tel,
+    summary: actionabilitySummary({ formCount, inputCount, submitCount, mailto, tel }),
+  };
+}
+
+export function actionabilitySummary(input: {
+  formCount: number;
+  inputCount: number;
+  submitCount: number;
+  mailto: string[];
+  tel: string[];
+}): string {
+  if (input.formCount > 0) {
+    return `Detected ${input.formCount} HTML form${input.formCount === 1 ? "" : "s"}, ${input.inputCount} input field${input.inputCount === 1 ? "" : "s"}, and ${input.submitCount} submit control${input.submitCount === 1 ? "" : "s"}.`;
+  }
+  if (input.mailto.length && input.tel.length) {
+    return `No HTML lead/contact form detected — email link: ${input.mailto.join(", ")}; phone link: ${input.tel.join(", ")}.`;
+  }
+  if (input.mailto.length) {
+    return `No HTML lead/contact form detected — email link only: ${input.mailto.join(", ")}.`;
+  }
+  if (input.tel.length) {
+    return `No HTML lead/contact form detected — phone link only: ${input.tel.join(", ")}.`;
+  }
+  return "No HTML lead/contact form, email link, or phone link detected.";
+}
+
+function uniqueLinks($: cheerio.CheerioAPI, prefix: "mailto:" | "tel:"): string[] {
+  const values: string[] = [];
+  $(`a[href^="${prefix}"], a[href^="${prefix.toUpperCase()}"]`).each((_, el) => {
+    const href = $(el).attr("href") || "";
+    const value = decodeURIComponent(href.slice(prefix.length).split("?")[0] || "").trim();
+    if (value) values.push(value);
+  });
+  return [...new Set(values)].slice(0, 8);
 }
 
 function collectJsonLdTypes(value: unknown, out: string[]): void {

@@ -4,25 +4,34 @@ import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ScanForm } from "@/components/ScanForm";
 import { CloudflarePolicyReport } from "@/components/CloudflareReport";
 import { E2EPanel } from "@/components/E2EPanel";
 import { ScoreGauge, StatusBadge } from "@/components/ScoreGauge";
 import { cacheFullScan, cacheScan, readCachedScan } from "@/lib/scan-cache";
 import { readLocalScanLog } from "@/lib/scan-log-client";
-import type { AgentReport, ScanRecord, SubScores, TeaserScan } from "@/lib/types";
+import { scanPath } from "@/lib/scan-path";
+import type { ActionabilitySignals, AgentReport, ObservedHttp, ScanRecord, SubScores, TeaserScan } from "@/lib/types";
 
 type ScanPayload = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
 
 export function ScanView({ id }: { id: string }) {
   const { status, googleOAuthConfigured, demoAuthEnabled } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlParam = searchParams.get("url");
   const [scan, setScan] = useState<ScanPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
+  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadScan() {
+      setExpired(false);
       const cached = readCachedScan(id);
       const logged = readLocalScanLog(id);
       const token = cached?.scanToken || logged?.scanToken || undefined;
@@ -78,6 +87,50 @@ export function ScanView({ id }: { id: string }) {
           if (!cancelled) setScan(cached.teaser);
           return;
         }
+        if (response.status === 404 && !token && urlParam) {
+          if (!cancelled) setRecovering(true);
+          const rescanned = await fetch("/api/scan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: urlParam }),
+          });
+          const fresh = (await rescanned.json()) as TeaserScan & {
+            id?: string;
+            scanToken?: string;
+            error?: string;
+          };
+          if (!rescanned.ok || !fresh.id || !fresh.scanToken) {
+            throw new Error(fresh.error || "Could not refresh this scan.");
+          }
+          cacheScan({
+            id: fresh.id,
+            scanToken: fresh.scanToken,
+            teaser: { ...fresh, locked: true },
+          });
+          let payload: ScanPayload = { ...fresh, locked: true };
+          if (status === "authenticated") {
+            const unlocked = await fetch(`/api/scan/${fresh.id}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ scanToken: fresh.scanToken }),
+            });
+            if (unlocked.ok) payload = (await unlocked.json()) as ScanPayload;
+          }
+          if (!cancelled) {
+            setScan(payload);
+            setError(null);
+            setRecovering(false);
+            router.replace(scanPath(fresh.id, fresh.url || urlParam));
+          }
+          return;
+        }
+        if (response.status === 404 && !token && !urlParam) {
+          if (!cancelled) {
+            setExpired(true);
+            setError(null);
+          }
+          return;
+        }
         throw new Error(data.error || "Could not load scan.");
       }
       if (!cancelled) {
@@ -97,7 +150,21 @@ export function ScanView({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id, status]);
+  }, [id, status, urlParam, router]);
+
+  if (expired) {
+    return (
+      <div className="space-y-5">
+        <section className="card p-6">
+          <h1 className="text-2xl font-semibold">This scan link expired after a server restart</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#b7c2d4]">
+            The original result is no longer on this server. Scan the site again to get a fresh report.
+          </p>
+        </section>
+        <ScanForm />
+      </div>
+    );
+  }
 
   if (error) {
     return (
@@ -125,7 +192,7 @@ export function ScanView({ id }: { id: string }) {
           className="brand-melt h-28 w-auto opacity-90"
           unoptimized
         />
-        <p className="text-[#b7c2d4]">Loading scan…</p>
+        <p className="text-[#b7c2d4]">{recovering ? "Refreshing this scan…" : "Loading scan…"}</p>
       </div>
     );
   }
@@ -178,6 +245,9 @@ export function ScanView({ id }: { id: string }) {
             </div>
           </section>
 
+          <MethodologyCard />
+          <ActionabilityCard actionability={scan.actionability ?? (!locked ? (scan as ScanRecord).signals?.html?.actionability : null)} />
+
           {scan.cloudflare ? <CloudflarePolicyReport report={scan.cloudflare} locked={locked} /> : null}
 
           <section className="card p-6">
@@ -193,6 +263,7 @@ export function ScanView({ id }: { id: string }) {
                     <StatusBadge status={agent.status} />
                   </div>
                   <p className="mt-2 text-sm leading-6 text-[#b7c2d4]">{agent.summary}</p>
+                  <ProbeFacts declaredPolicy={agent.declaredPolicy} observedHttp={agent.observedHttp} enforcementGap={agent.enforcementGap} />
                 </article>
               ))}
             </div>
@@ -206,9 +277,9 @@ export function ScanView({ id }: { id: string }) {
                 fix recommendations, and the E2E agent flow tester.
               </p>
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <GoogleSignInButton returnTo={`/scan/${scan.id}`} configured={googleOAuthConfigured} />
+                <GoogleSignInButton returnTo={scanPath(scan.id, scan.url)} configured={googleOAuthConfigured} />
                 {demoAuthEnabled ? (
-                  <Link href={`/sign-in?returnTo=/scan/${scan.id}`} className="btn btn-ghost">
+                  <Link href={`/sign-in?returnTo=${encodeURIComponent(scanPath(scan.id, scan.url))}`} className="btn btn-ghost">
                     Demo Sign-In
                   </Link>
                 ) : null}
@@ -222,6 +293,69 @@ export function ScanView({ id }: { id: string }) {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function MethodologyCard() {
+  return (
+    <section className="card p-6">
+      <h2 className="text-xl font-semibold">Methodology & Scope</h2>
+      <ul className="mt-4 space-y-2 text-sm leading-6 text-[#d5deea]">
+        <li>The score is a weighted heuristic: Search & User-Agent Access 35%, Server-Rendered Readability 30%, Machine-Readable Metadata 25%, Policy Clarity & Edge Hygiene 10%.</li>
+        <li>Optional agent protocols such as llms.txt, /.well-known/search, MCP, and OpenAPI are shown separately and do not reduce the core score.</li>
+        <li>Blocking AI training crawlers is treated as a valid policy, not a readiness failure.</li>
+        <li>Live tests come from AgentX servers: the homepage fetch, robots.txt, Content-Signal, X-Robots-Tag, static HTML and metadata, and User-Agent probes for GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, and Google-Extended.</li>
+        <li>This scan cannot verify AI-vendor IP allowlists or cryptographic Web Bot Auth signatures used by Cloudflare Personal Agents.</li>
+      </ul>
+    </section>
+  );
+}
+
+function ActionabilityCard({ actionability }: { actionability?: ActionabilitySignals | null }) {
+  if (!actionability) return null;
+  return (
+    <section className="card p-6">
+      <h2 className="text-xl font-semibold">Actionability & Lead Capture</h2>
+      <p className="mt-3 text-sm leading-6 text-[#d5deea]">{actionability.summary}</p>
+      <div className="mt-4 grid gap-3 text-sm text-[#b7c2d4] sm:grid-cols-3">
+        <p>Forms: {actionability.formCount}</p>
+        <p>Input fields: {actionability.inputCount}</p>
+        <p>Submit controls: {actionability.submitCount}</p>
+        <p>Email links: {actionability.mailto.length ? actionability.mailto.join(", ") : "none"}</p>
+        <p>Phone links: {actionability.tel.length ? actionability.tel.join(", ") : "none"}</p>
+      </div>
+    </section>
+  );
+}
+
+function ProbeFacts({
+  declaredPolicy,
+  observedHttp,
+  enforcementGap,
+}: {
+  declaredPolicy?: string;
+  observedHttp?: ObservedHttp | null;
+  enforcementGap?: boolean;
+}) {
+  if (!declaredPolicy && !observedHttp) return null;
+  return (
+    <div className="mt-3 grid gap-2 text-xs text-[#d5deea] sm:grid-cols-2">
+      <p>
+        <span className="text-[#b7c2d4]">Declared Policy: </span>
+        {declaredPolicy || "Unspecified"}
+      </p>
+      <p>
+        <span className="text-[#b7c2d4]">Live HTTP Probe: </span>
+        {observedHttp
+          ? `HTTP ${observedHttp.status}${observedHttp.challenge ? " · challenge" : ""}${observedHttp.matchesBaseline ? " · matches baseline" : ""}`
+          : "not probed"}
+      </p>
+      {enforcementGap ? (
+        <p className="sm:col-span-2 text-[#f58220]">
+          Declared blocked in robots.txt, but server returned HTTP 200 to this User-Agent — declarative only, not enforced at edge/WAF.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -242,11 +376,11 @@ function BreakableUrl({ url }: { url: string }) {
 
 function SubScoreGrid({ scores }: { scores: SubScores }) {
   const items = [
-    ["Access", scores.access],
-    ["Readability", scores.readability],
-    ["Metadata", scores.metadata],
-    ["Discovery", scores.discovery],
-    ["Policy", scores.policy],
+    ["Search & user access · 35%", scores.access],
+    ["Readability · 30%", scores.readability],
+    ["Metadata · 25%", scores.metadata],
+    ["Policy clarity · 10%", scores.policy],
+    ["Optional protocols", scores.discovery],
   ] as const;
   return (
     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -299,6 +433,7 @@ function FullReport({
           {agent.blockedAt ? (
             <p className="mt-3 text-sm text-[#fb7185]">Blocked at: {agent.blockedAt}</p>
           ) : null}
+          <ProbeFacts declaredPolicy={agent.declaredPolicy} observedHttp={agent.observedHttp} enforcementGap={agent.enforcementGap} />
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div>
               <h4 className="text-sm font-semibold text-[#34d399]">What works</h4>

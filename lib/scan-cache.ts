@@ -30,8 +30,9 @@ export function readCachedScan(id: string): CachedScan | null {
   const cached = memory.get(id);
   if (cached?.id === id && cached.scanToken && cached.teaser) return cached;
   if (typeof window === "undefined") return null;
-  for (const store of [sessionStorage, localStorage]) {
+  for (const kind of ["session", "local"] as const) {
     try {
+      const store = kind === "session" ? window.sessionStorage : window.localStorage;
       const raw = store.getItem(`${PREFIX}${id}`);
       if (!raw) continue;
       const parsed = JSON.parse(raw) as CachedScan;
@@ -40,7 +41,7 @@ export function readCachedScan(id: string): CachedScan | null {
         return parsed;
       }
     } catch {
-      // Ignore corrupt cache entries.
+      // Private browsing and some mobile WebViews block Web Storage entirely.
     }
   }
   return null;

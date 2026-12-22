@@ -1,5 +1,34 @@
 export type AgentStatus = "Works" | "Partial" | "Blocked";
 
+export type DeclaredPolicy = "Allowed" | "Blocked" | "Unspecified";
+
+export type ObservedHttp = {
+  status: number;
+  blocked: boolean;
+  challenge: boolean;
+  bytes: number;
+  matchesBaseline: boolean;
+};
+
+export type UaProbeResult = {
+  id: string;
+  name: string;
+  role: "training" | "search" | "user";
+  userAgent: string;
+  declaredPolicy: DeclaredPolicy;
+  observedHttp: ObservedHttp;
+  enforcementGap: boolean;
+};
+
+export type ActionabilitySignals = {
+  formCount: number;
+  inputCount: number;
+  submitCount: number;
+  mailto: string[];
+  tel: string[];
+  summary: string;
+};
+
 export type PolicyVerdict = "Allowed" | "Blocked" | "Disallowed in robots.txt" | "Partial" | "Unknown";
 
 export type PersonalAgentStatus = PolicyVerdict | "Coming soon";
@@ -32,6 +61,10 @@ export type AgentReport = {
   blockedAt: string | null;
   recommendations: string[];
   robots: RobotsDecision | null;
+  declaredPolicy?: DeclaredPolicy;
+  observedHttp?: ObservedHttp | null;
+  enforcementGap?: boolean;
+  probeUserAgent?: string | null;
 };
 
 export type HttpSignals = {
@@ -71,6 +104,7 @@ export type HtmlSignals = {
   imagesMissingAlt: number;
   unlabeledControls: number;
   openApiHints: string[];
+  actionability: ActionabilitySignals;
 };
 
 export type LlmsSignals = {
@@ -202,6 +236,7 @@ export type ScanSignals = {
   llms: LlmsSignals;
   discovery: DiscoverySignals;
   cloudflare?: CloudflareSignals;
+  probes?: Record<string, UaProbeResult>;
   errors: string[];
 };
 
@@ -217,6 +252,7 @@ export type ScanRecord = {
   highlights: string[];
   agents: AgentReport[];
   cloudflare?: CloudflareReport;
+  actionability?: ActionabilitySignals | null;
   signals: ScanSignals | null;
   requesterIp: string | null;
 };
@@ -226,6 +262,9 @@ export type TeaserAgent = {
   name: string;
   status: AgentStatus;
   summary: string;
+  declaredPolicy?: DeclaredPolicy;
+  observedHttp?: ObservedHttp | null;
+  enforcementGap?: boolean;
 };
 
 export type TeaserScan = {
@@ -240,6 +279,7 @@ export type TeaserScan = {
   highlights: string[];
   agents: TeaserAgent[];
   cloudflare?: CloudflareReport;
+  actionability?: ActionabilitySignals | null;
   locked: true;
 };
 

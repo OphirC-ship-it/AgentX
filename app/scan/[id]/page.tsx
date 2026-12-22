@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Suspense } from "react";
 import { ScanView } from "@/components/ScanView";
 
 export default async function ScanPage({ params }: { params: Promise<{ id: string }> }) {
@@ -15,7 +16,9 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
         unoptimized
       />
       <div className="relative z-10">
-        <ScanView id={id} />
+        <Suspense fallback={<p className="py-10 text-center text-[#b7c2d4]">Loading scan…</p>}>
+          <ScanView id={id} />
+        </Suspense>
       </div>
     </main>
   );

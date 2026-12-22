@@ -165,6 +165,18 @@ describe("API endpoints", () => {
     });
     expect(missing.status).toBe(404);
 
+    const recoveredByRescan = await postScan(
+      new Request("http://localhost/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: "https://example.com" }),
+      }),
+    );
+    expect(recoveredByRescan.status).toBe(200);
+    const rescanned = (await recoveredByRescan.json()) as { id: string; url: string; locked: boolean };
+    expect(rescanned.url).toContain("example.com");
+    expect(rescanned.locked).toBe(true);
+
     const recovered = await postScanToken(
       new Request("http://localhost/api/scan/scan-test-1", {
         method: "POST",
