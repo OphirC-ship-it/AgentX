@@ -1,0 +1,101 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { clampScore, tierClass, tierColor, tierFromScore, type VerdictTier } from "@/lib/result-score";
+
+export function ResultCard({
+  title,
+  tested,
+  expected,
+  why,
+  found,
+  score,
+  details,
+  eyebrow,
+}: {
+  title: string;
+  tested: string;
+  expected: string;
+  why: string;
+  found: string;
+  score: number;
+  details?: ReactNode;
+  eyebrow?: string;
+}) {
+  const value = clampScore(score);
+  const tier = tierFromScore(value);
+
+  return (
+    <article className="result-card">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          {eyebrow ? <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9aa8bb]">{eyebrow}</p> : null}
+          <h4 className="text-lg font-semibold tracking-tight text-white">{title}</h4>
+        </div>
+        <VerdictBadge tier={tier} score={value} />
+      </div>
+
+      <dl className="mt-4 space-y-3 text-sm leading-6 text-[#d5deea]">
+        <div>
+          <dt className="font-semibold text-white">What we tested</dt>
+          <dd>{tested}</dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-white">What we expect & Why it matters</dt>
+          <dd>
+            <span className="text-[#9aa8bb]">Expect: </span>
+            {expected}
+          </dd>
+          <dd className="mt-1">
+            <span className="text-[#9aa8bb]">Why it matters: </span>
+            {why}
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-white">What we found</dt>
+          <dd>{found}</dd>
+        </div>
+      </dl>
+
+      {details ? (
+        <details className="result-log mt-4">
+          <summary>Open log & details</summary>
+          <div className="mt-3 text-sm leading-6 text-[#d5deea]">{details}</div>
+        </details>
+      ) : null}
+    </article>
+  );
+}
+
+export function VerdictBadge({ tier, score }: { tier: VerdictTier; score: number }) {
+  return (
+    <span className={`badge gap-1.5 ${tierClass(tier)}`} style={{ color: tierColor(tier) }}>
+      <TierIcon tier={tier} />
+      {tier} · {clampScore(score)}/100
+    </span>
+  );
+}
+
+function TierIcon({ tier }: { tier: VerdictTier }) {
+  if (tier === "Good") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+        <path d="M5 12.5 9.5 17 19 7.5" />
+      </svg>
+    );
+  }
+  if (tier === "Fair") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+        <path d="M12 4.5 21 20H3L12 4.5Z" />
+        <path d="M12 10v4.5" />
+        <path d="M12 17.2h.01" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+      <path d="M7 7l10 10M17 7 7 17" />
+    </svg>
+  );
+}

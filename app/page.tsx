@@ -61,7 +61,7 @@ export default function HomePage() {
         </ul>
         <div className="mt-6 rounded-2xl border border-white/10 bg-black/30 p-4 text-sm text-[#b7c2d4]">
           Sign in after the teaser score to unlock the full per-agent report and an end-to-end
-          headless browser flow test.
+          live end-to-end flow test.
         </div>
       </aside>
     </main>

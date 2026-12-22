@@ -2,7 +2,10 @@ import type { NextConfig } from "next";
 import { SECURITY_HEADERS } from "./lib/http-security";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["playwright", "playwright-core", "cheerio"],
+  serverExternalPackages: ["playwright", "playwright-core", "cheerio", "@sparticuz/chromium"],
+  outputFileTracingIncludes: {
+    "/api/e2e": ["./node_modules/@sparticuz/chromium/**/*"],
+  },
   async headers() {
     return [
       {

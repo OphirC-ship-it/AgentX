@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { ResultCard } from "@/components/ResultCard";
+import { explainOverall, explainPillar } from "@/lib/check-explainers";
 import { cacheScan } from "@/lib/scan-cache";
 import { scanPath } from "@/lib/scan-path";
 import {
@@ -258,9 +260,36 @@ export function ScanLogs() {
               {copied ? "Copied" : "Copy JSON"}
             </button>
           </div>
-          <pre className="mt-4 max-h-[480px] overflow-auto whitespace-pre-wrap break-all rounded-2xl border border-white/10 bg-black/40 p-4 text-xs leading-5 text-[#d5deea]">
-            {JSON.stringify(detail.result ?? detail, null, 2)}
-          </pre>
+          <div className="mt-4 space-y-3">
+            <ResultCard
+              {...explainOverall(
+                detail.score ?? 0,
+                detail.status === "error"
+                  ? detail.errorMessage || "This scan could not finish."
+                  : `This scan finished with a readiness score of ${detail.score ?? 0}/100.`,
+              )}
+              details={
+                <div className="space-y-1">
+                  <p>Target: {detail.targetUrl}</p>
+                  <p>Duration: {detail.durationMs} ms</p>
+                  <p>{policyLine(detail)}</p>
+                </div>
+              }
+            />
+            {(detail.result?.auditDepth?.pillars ?? []).map((pillar) => (
+              <ResultCard
+                key={pillar.id}
+                {...explainPillar(pillar)}
+                details={<p>Recorded status: {pillar.status}</p>}
+              />
+            ))}
+            <details className="result-log">
+              <summary>Open log & details</summary>
+              <pre className="mt-3 max-h-[480px] overflow-auto whitespace-pre-wrap break-all text-xs leading-5 text-[#d5deea]">
+                {JSON.stringify(detail.result ?? detail, null, 2)}
+              </pre>
+            </details>
+          </div>
         </section>
       ) : null}
     </div>

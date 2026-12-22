@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { E2EPanel } from "@/components/E2EPanel";
 import { MissionBox } from "@/components/MissionBox";
+import { ResultCard, VerdictBadge } from "@/components/ResultCard";
 import { ScoreGauge } from "@/components/ScoreGauge";
 import { DeepDiagnosticsReport } from "@/components/DeepDiagnosticsReport";
 import {
@@ -23,7 +24,16 @@ import {
   cleanPageName,
   journeyHumanStatus,
 } from "@/lib/executive-report";
-import { executiveAuditDepth, pillarTone, resolveAuditDepth } from "@/lib/audit-depth";
+import { executiveAuditDepth, resolveAuditDepth } from "@/lib/audit-depth";
+import {
+  explainAssistant,
+  explainCapability,
+  explainJourneyStep,
+  explainOverall,
+  explainPillar,
+  explainTicket,
+} from "@/lib/check-explainers";
+import { tierFromScore } from "@/lib/result-score";
 import type { AgentJourney, AuditDepthReport, ScanRecord, TeaserScan } from "@/lib/types";
 
 type ReportScan = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
@@ -80,6 +90,9 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
             <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-white sm:text-[2.35rem] sm:leading-tight">
               {verdict}
             </h2>
+            <div className="mt-4">
+              <VerdictBadge tier={tierFromScore(scan.overallScore)} score={scan.overallScore} />
+            </div>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               {!scan.locked ? <DownloadPdfButton scan={full} label="Download Executive PDF" /> : null}
               <button className="btn btn-ghost" type="button" onClick={() => void copyText(buildCopyItBrief(full), "IT brief copied.")}>
@@ -89,20 +102,24 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-3 md:grid-cols-3">
-          {capabilities.map((card) => (
-            <article key={card.id} className="glass-panel p-5">
-              <div className="flex items-start justify-between gap-3">
-                <CapabilityIcon id={card.id} />
-                <span className={`status-dot mt-2 ${card.tone === "good" ? "status-good" : card.tone === "watch" ? "status-watch" : "status-bad"}`} />
-              </div>
-              <p className="mt-4 text-sm text-[#9aa8bb]">{card.question}</p>
-              <p className="mt-2 text-2xl font-semibold tracking-tight text-white">{card.label}</p>
-              <p className="mt-2 text-sm text-[#d5deea]">
-                {card.status} · {card.takeaway}
-              </p>
-            </article>
-          ))}
+        <div className="mt-8">
+          <ResultCard
+            {...explainOverall(scan.overallScore, verdict)}
+            details={<p>Readiness score {scan.overallScore}/100. Access {full.subScores.access}, readability {full.subScores.readability}, metadata {full.subScores.metadata}, discovery {full.subScores.discovery}, policy {full.subScores.policy}.</p>}
+          />
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {capabilities.map((card) => {
+            const explained = explainCapability(card);
+            return (
+              <ResultCard
+                key={card.id}
+                {...explained}
+                details={<p>{card.status} · {card.takeaway}</p>}
+              />
+            );
+          })}
         </div>
 
         {auditExecutive ? <AuditDepthStrip strip={auditExecutive.strip} /> : null}
@@ -150,27 +167,24 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
           {auditExecutive ? <WhatWeTested pillars={auditExecutive.pillars} /> : null}
 
           {reliabilitySummary ? (
-            <section className="glass-panel p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-xl font-semibold tracking-tight">Test Reliability & Consistency</h3>
-                {markdownOrMcpDetected ? <span className="badge badge-good">AI-ready Markdown / MCP detected</span> : null}
-              </div>
-              <p className="mt-3 text-sm leading-6 text-[#d5deea]">{reliabilitySummary}</p>
-            </section>
+            <ResultCard
+              title="Test reliability and consistency"
+              tested="We repeated assistant visits and compared what each identity could read."
+              expected="A second visit should stay as open and complete as the first."
+              why="Unstable access makes assistants give different answers from one customer question to the next."
+              found={reliabilitySummary}
+              score={markdownOrMcpDetected ? 88 : 70}
+              details={<p>{markdownOrMcpDetected ? "An AI-ready Markdown or MCP path was detected." : "No Markdown or MCP path was detected."}</p>}
+            />
           ) : null}
 
           <p className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#b7c2d4]">{safeStrip}</p>
 
           <section className="glass-panel p-6">
             <h3 className="text-xl font-semibold tracking-tight">AI assistants at a glance</h3>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-5 grid gap-3 lg:grid-cols-2">
               {assistants.map((card) => (
-                <article key={card.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                  <p className="text-lg font-semibold tracking-tight">{card.name}</p>
-                  <span className={`badge mt-3 ${card.status === "Can browse" ? "badge-good" : card.status === "Friction" ? "badge-partial" : "badge-blocked"}`}>
-                    {card.status}
-                  </span>
-                </article>
+                <ResultCard key={card.id} {...explainAssistant(card)} details={<p>Assistant status: {card.status}</p>} />
               ))}
             </div>
           </section>
@@ -194,17 +208,25 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
                   tickets
                     .filter((ticket) => ticket.bucket === bucket)
                     .map((ticket) => (
-                      <article key={ticket.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                        <div className="flex flex-wrap gap-2">
-                          <span className="badge badge-partial">{ticket.owner}</span>
-                          <span className="badge badge-unknown">Est. {ticket.effort}</span>
-                        </div>
-                        <h4 className="mt-3 font-semibold">{ticket.title}</h4>
-                        <p className="mt-2 text-sm leading-6 text-[#d5deea]">{ticket.businessImpact}</p>
-                        <button className="btn btn-ghost mt-4" type="button" onClick={() => void copyText(ticket.ticket, "Ticket copied.")}>
-                          Copy Ticket
-                        </button>
-                      </article>
+                      <ResultCard
+                        key={ticket.id}
+                        {...explainTicket(ticket)}
+                        details={
+                          <div className="space-y-3">
+                            <p>
+                              Owner: {ticket.owner}. Effort: {ticket.effort}.
+                            </p>
+                            <ul className="list-disc space-y-1 pl-5">
+                              {ticket.whatToDo.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                            <button className="btn btn-ghost" type="button" onClick={() => void copyText(ticket.ticket, "Ticket copied.")}>
+                              Copy Ticket
+                            </button>
+                          </div>
+                        }
+                      />
                     ))
                 ) : (
                   <p className="text-sm text-[#b7c2d4]">No items in this group.</p>
@@ -279,36 +301,6 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
   );
 }
 
-function CapabilityIcon({ id }: { id: "discovery" | "navigation" | "conversion" }) {
-  const paths: Record<typeof id, ReactNode> = {
-    discovery: (
-      <>
-        <circle cx="11" cy="11" r="6.5" />
-        <path d="M16 16.5 21 21.5" />
-      </>
-    ),
-    navigation: (
-      <>
-        <path d="M5 12h14" />
-        <path d="M13 6l6 6-6 6" />
-      </>
-    ),
-    conversion: (
-      <>
-        <rect x="4.5" y="6" width="15" height="12" rx="2" />
-        <path d="M8 12h8M8 15h5" />
-      </>
-    ),
-  };
-  return (
-    <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#29d4e8]">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        {paths[id]}
-      </svg>
-    </span>
-  );
-}
-
 function JourneyMap({
   journey,
   openStep,
@@ -336,6 +328,7 @@ function JourneyMap({
       <ol className="journey-pipeline mt-8">
         {journey.steps.map((step) => {
           const status = journeyHumanStatus(step);
+          const explained = explainJourneyStep(step, buildJourneyCheck(step).summary);
           return (
             <li key={`${step.url}-${step.index}`} className="journey-node">
               <button
@@ -345,9 +338,10 @@ function JourneyMap({
               >
                 <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9aa8bb]">Step {step.index}</span>
                 <span className="mt-2 block text-base font-semibold tracking-tight text-white">{cleanPageName(step.label)}</span>
-                <span className={`badge mt-3 ${status === "Smooth" ? "badge-good" : status === "Dead end" ? "badge-partial" : "badge-blocked"}`}>
-                  {status}
+                <span className="mt-3">
+                  <VerdictBadge tier={explained.tier} score={explained.score} />
                 </span>
+                <span className="sr-only">{status}</span>
               </button>
             </li>
           );
@@ -355,14 +349,21 @@ function JourneyMap({
       </ol>
 
       {open && check ? (
-        <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-          <p className="text-lg font-semibold tracking-tight">{cleanPageName(open.label)}</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <CheckPill label="Readable by AI" yes={check.readable} />
-            <CheckPill label="Clear next button" yes={check.nextButton} />
-            <CheckPill label="Can complete action" yes={check.canComplete} />
-          </div>
-          <p className="mt-4 text-sm leading-6 text-[#d5deea]">{check.summary}</p>
+        <div className="mt-6">
+          <ResultCard
+            {...explainJourneyStep(open, check.summary)}
+            title={cleanPageName(open.label)}
+            details={
+              <div className="space-y-2">
+                <p>Readable by AI: {check.readable ? "Yes" : "No"}</p>
+                <p>Clear next button: {check.nextButton ? "Yes" : "No"}</p>
+                <p>Can complete action: {check.canComplete ? "Yes" : "No"}</p>
+                <p>Page path: {open.path}</p>
+                <p>HTTP status: {open.status}</p>
+                <p>Buttons: {open.buttons.join(", ") || "none"}</p>
+              </div>
+            }
+          />
         </div>
       ) : null}
     </section>
@@ -395,27 +396,13 @@ function WhatWeTested({ pillars }: { pillars: AuditDepthReport["pillars"] }) {
     <section className="glass-panel p-6">
       <h3 className="text-xl font-semibold tracking-tight">What We Tested & What We Found</h3>
       <div className="mt-5 space-y-3">
-        {pillars.map((pillar) => {
-          const tone = pillarTone(pillar.status);
-          return (
-            <article key={pillar.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-semibold text-white">{pillar.label}</p>
-                <span className={`badge ${tone === "good" ? "badge-good" : tone === "bad" ? "badge-blocked" : tone === "optional" ? "badge-unknown" : "badge-partial"}`}>
-                  {pillar.status}
-                </span>
-              </div>
-              <p className="mt-3 text-sm leading-6 text-[#d5deea]">
-                <span className="text-[#9aa8bb]">What we tested. </span>
-                {pillar.tested}
-              </p>
-              <p className="mt-1 text-sm leading-6 text-[#d5deea]">
-                <span className="text-[#9aa8bb]">What we found. </span>
-                {pillar.found}
-              </p>
-            </article>
-          );
-        })}
+        {pillars.map((pillar) => (
+          <ResultCard
+            key={pillar.id}
+            {...explainPillar(pillar)}
+            details={<p>Recorded status: {pillar.status}</p>}
+          />
+        ))}
       </div>
     </section>
   );
@@ -560,15 +547,6 @@ function verdictLabel(verdict: string): string {
   if (verdict === "soft_blocked") return "Soft Blocked";
   if (verdict === "degraded_partial") return "Degraded";
   return "Blocked";
-}
-
-function CheckPill({ label, yes }: { label: string; yes: boolean }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
-      <p className="text-xs text-[#9aa8bb]">{label}</p>
-      <p className={`mt-1 text-sm font-semibold ${yes ? "text-[#34d399]" : "text-[#fb7185]"}`}>{yes ? "Yes" : "No"}</p>
-    </div>
-  );
 }
 
 function asFullScan(scan: ReportScan): ScanRecord {

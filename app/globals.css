@@ -85,9 +85,30 @@ button.google-signin {
   color: var(--good);
 }
 
-.badge-partial {
-  background: rgba(245, 130, 32, 0.16);
-  color: var(--ember);
+.badge-partial,
+.badge-fair {
+  background: rgba(245, 185, 66, 0.16);
+  color: #f5b942;
+}
+
+.result-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 20px;
+  padding: 1.15rem 1.2rem;
+}
+
+.result-log {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 14px;
+  padding: 0.75rem 0.9rem;
+}
+
+.result-log > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #d5deea;
 }
 
 .status-dot {

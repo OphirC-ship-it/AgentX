@@ -589,6 +589,8 @@ export type FlowStep = {
   url: string | null;
 };
 
+export type E2EExecutionMode = "Headless Chromium" | "Live Session Engine";
+
 export type E2ERecord = {
   id: string;
   scanId: string | null;
@@ -604,6 +606,7 @@ export type E2ERecord = {
   summary: string;
   steps: FlowStep[];
   error: string | null;
+  executionMode: E2EExecutionMode;
 };
 
 export type QuotaRecord = {

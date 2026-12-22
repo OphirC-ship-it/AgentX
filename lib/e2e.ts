@@ -1,15 +1,21 @@
-import { existsSync } from "node:fs";
 import net from "node:net";
+import { launchE2EBrowser } from "@/lib/e2e-launch";
+import { runLiveSessionEngine } from "@/lib/e2e-session";
+import {
+  diagnoseBlocker,
+  finishE2E,
+  HEADLESS_CHROMIUM_MODE,
+  lastFailed,
+  LIVE_SESSION_MODE,
+  PAYMENT_PATTERN,
+  recordStep,
+  summarizeFlow,
+  type E2EInput,
+} from "@/lib/e2e-shared";
 import { assertSafeUrl, isPrivateIp } from "@/lib/ssrf";
-import type { E2ERecord, FlowId, FlowStep, StepStatus } from "@/lib/types";
+import type { E2ERecord, FlowId, FlowStep } from "@/lib/types";
 
-const PAYMENT_PATTERN =
-  /\b(pay now|place order|complete purchase|buy now|confirm payment|submit payment|checkout and pay|purchase)\b/i;
-const LOGIN_PATTERN = /\b(sign in|log in|login|password)\b/i;
-const CAPTCHA_PATTERN = /verify you are human|cf-challenge|just a moment|attention required|checking your browser|complete the captcha|please complete the security check/i;
-
-export const CHROMIUM_UNAVAILABLE_MESSAGE =
-  "E2E flow tests need Chrome or Chromium, which is not available in this serverless environment. The scan and per-agent report still work. Run AgentX locally, or on a host with Chromium installed, to use the flow tester.";
+export { LIVE_SESSION_MODE, HEADLESS_CHROMIUM_MODE };
 
 export const FLOW_PRESETS: Array<{ id: FlowId; name: string; description: string }> = [
   {
@@ -34,99 +40,125 @@ export const FLOW_PRESETS: Array<{ id: FlowId; name: string; description: string
   },
 ];
 
-export async function runE2EFlow(input: {
-  url: string;
-  flowId: FlowId;
-  goal?: string | null;
-  userId: string;
-  userEmail: string | null;
-  scanId?: string | null;
-}): Promise<E2ERecord> {
+export async function runE2EFlow(input: E2EInput): Promise<E2ERecord> {
   const started = Date.now();
   const id = crypto.randomUUID();
   const steps: FlowStep[] = [];
 
   try {
     const safeUrl = await assertSafeUrl(input.url);
-    const playwright = await loadPlaywright();
-    const executablePath = playwright ? resolveChromiumPath(playwright) : undefined;
-    if (!playwright || !executablePath) {
-      return finish(id, input, started, steps, "error", "error", CHROMIUM_UNAVAILABLE_MESSAGE, CHROMIUM_UNAVAILABLE_MESSAGE);
-    }
-
-    let browser: import("playwright").Browser;
-    try {
-      browser = await playwright.chromium.launch({
-        headless: true,
-        executablePath,
-        args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
-      });
-    } catch {
-      return finish(id, input, started, steps, "error", "error", CHROMIUM_UNAVAILABLE_MESSAGE, CHROMIUM_UNAVAILABLE_MESSAGE);
-    }
-
-    try {
-      const context = await browser.newContext({
-        userAgent:
-          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 AgentX-E2E/0.1",
-        viewport: { width: 1280, height: 800 },
-      });
-      const page = await context.newPage();
-      page.setDefaultTimeout(8000);
-
-      await page.route("**/*", async (route) => {
-        try {
-          const requestUrl = new URL(route.request().url());
-          if (requestUrl.protocol !== "http:" && requestUrl.protocol !== "https:") {
-            await route.abort();
-            return;
-          }
-          const requestHost = requestUrl.hostname.replace(/^\[|\]$/g, "");
-          if (requestHost === "localhost" || (net.isIP(requestHost) && isPrivateIp(requestHost))) {
-            await route.abort();
-            return;
-          }
-          await assertSafeUrl(requestUrl);
-          await route.continue();
-        } catch {
-          await route.abort();
-        }
-      });
-
-      await step(steps, "Open target URL", async () => {
-        const response = await page.goto(safeUrl.toString(), { waitUntil: "domcontentloaded", timeout: 15000 });
-        await assertSafeUrl(page.url());
-        const status = response?.status() ?? 0;
-        const title = await page.title();
-        const text = await page.innerText("body").catch(() => "");
-        const blocker = diagnoseBlocker(status, `${title}\n${text.slice(0, 2500)}`, page.url());
-        if (blocker) {
-          return { status: "Blocked", detail: `Navigation reached ${page.url()} with HTTP ${status}.`, blocker };
-        }
-        return { status: "Passed", detail: `Loaded ${page.url()} (HTTP ${status}).`, blocker: null };
-      });
-
-      if (lastFailed(steps)) {
-        return finish(id, input, started, steps, "ok", "broken", "The flow stopped at the first navigation.", null);
+    const launched = await launchE2EBrowser();
+    if (launched) {
+      try {
+        return await runChromiumFlow(id, input, started, steps, safeUrl.toString(), launched.browser);
+      } catch {
+        steps.length = 0;
+      } finally {
+        await launched.cleanup();
       }
-
-      if (input.flowId === "ecommerce") await runEcommerce(page, steps);
-      else if (input.flowId === "pricing") await runPricing(page, steps);
-      else if (input.flowId === "search") await runSearch(page, steps);
-      else await runCustom(page, steps, input.goal || "Find the main offer and contact path");
-
-      const broken = steps.some((item) => item.status !== "Passed");
-      const summary = broken
-        ? `The flow broke at step ${steps.find((item) => item.status !== "Passed")?.index}: ${steps.find((item) => item.status !== "Passed")?.blocker || steps.find((item) => item.status !== "Passed")?.detail}`
-        : "The flow completed without hitting a payment, CAPTCHA, or hard blocker.";
-      return finish(id, input, started, steps, "ok", broken ? "broken" : "achievable", summary, null);
-    } finally {
-      await browser.close();
     }
+
+    await runLiveSessionEngine(input, safeUrl.toString(), steps);
+    if (!steps.length) {
+      return finishE2E(
+        id,
+        input,
+        started,
+        steps,
+        "error",
+        "error",
+        "The live session engine could not start a multi-step test.",
+        "The live session engine could not start a multi-step test.",
+        LIVE_SESSION_MODE,
+      );
+    }
+    const outcome = summarizeFlow(steps, LIVE_SESSION_MODE);
+    return finishE2E(
+      id,
+      input,
+      started,
+      steps,
+      "ok",
+      outcome.broken ? "broken" : "achievable",
+      outcome.summary,
+      null,
+      LIVE_SESSION_MODE,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "E2E run failed.";
-    return finish(id, input, started, steps, "error", "error", message, message);
+    return finishE2E(id, input, started, steps, "error", "error", message, message, LIVE_SESSION_MODE);
   }
+}
+
+async function runChromiumFlow(
+  id: string,
+  input: E2EInput,
+  started: number,
+  steps: FlowStep[],
+  startUrl: string,
+  browser: import("playwright-core").Browser,
+): Promise<E2ERecord> {
+  const context = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 AgentX-E2E/0.1",
+    viewport: { width: 1280, height: 800 },
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+
+  await page.route("**/*", async (route) => {
+    try {
+      const requestUrl = new URL(route.request().url());
+      if (requestUrl.protocol !== "http:" && requestUrl.protocol !== "https:") {
+        await route.abort();
+        return;
+      }
+      const requestHost = requestUrl.hostname.replace(/^\[|\]$/g, "");
+      if (requestHost === "localhost" || (net.isIP(requestHost) && isPrivateIp(requestHost))) {
+        await route.abort();
+        return;
+      }
+      await assertSafeUrl(requestUrl);
+      await route.continue();
+    } catch {
+      await route.abort();
+    }
+  });
+
+  await step(steps, "Open target URL", async () => {
+    const response = await page.goto(startUrl, { waitUntil: "domcontentloaded", timeout: 15000 });
+    await assertSafeUrl(page.url());
+    const status = response?.status() ?? 0;
+    const title = await page.title();
+    const text = await page.innerText("body").catch(() => "");
+    const blocker = diagnoseBlocker(status, `${title}\n${text.slice(0, 2500)}`, page.url());
+    if (blocker) {
+      return { status: "Blocked", detail: `Navigation reached ${page.url()} with HTTP ${status}.`, blocker };
+    }
+    return { status: "Passed", detail: `Loaded ${page.url()} (HTTP ${status}).`, blocker: null };
+  });
+
+  if (lastFailed(steps)) {
+    return finishE2E(id, input, started, steps, "ok", "broken", "The flow stopped at the first navigation.", null, HEADLESS_CHROMIUM_MODE);
+  }
+
+  if (input.flowId === "ecommerce") await runEcommerce(page, steps);
+  else if (input.flowId === "pricing") await runPricing(page, steps);
+  else if (input.flowId === "search") await runSearch(page, steps);
+  else await runCustom(page, steps, input.goal || "Find the main offer and contact path");
+
+  const outcome = summarizeFlow(steps, HEADLESS_CHROMIUM_MODE);
+  return finishE2E(
+    id,
+    input,
+    started,
+    steps,
+    "ok",
+    outcome.broken ? "broken" : "achievable",
+    outcome.summary,
+    null,
+    HEADLESS_CHROMIUM_MODE,
+  );
 }
 
 async function runEcommerce(page: PlaywrightPage, steps: FlowStep[]): Promise<void> {
@@ -327,36 +359,9 @@ async function runCustom(page: PlaywrightPage, steps: FlowStep[], goal: string):
 async function step(
   steps: FlowStep[],
   name: string,
-  fn: () => Promise<{ status: StepStatus; detail: string; blocker: string | null }>,
+  fn: () => Promise<{ status: FlowStep["status"]; detail: string; blocker: string | null }>,
 ): Promise<void> {
-  const index = steps.length + 1;
-  try {
-    const result = await fn();
-    steps.push({ index, name, status: result.status, detail: result.detail, blocker: result.blocker, url: null });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Step failed.";
-    const timeout = /timeout/i.test(message);
-    steps.push({
-      index,
-      name,
-      status: timeout ? "Blocked" : "Failed",
-      detail: message,
-      blocker: timeout ? "Timeout" : message,
-      url: null,
-    });
-  }
-}
-
-function lastFailed(steps: FlowStep[]): boolean {
-  const last = steps[steps.length - 1];
-  return Boolean(last && last.status !== "Passed");
-}
-
-function diagnoseBlocker(status: number, body: string, url: string): string | null {
-  if (status === 403 || status === 429 || status === 503) return `HTTP ${status} bot wall`;
-  if (CAPTCHA_PATTERN.test(body.slice(0, 3000))) return "CAPTCHA or bot challenge";
-  if (/\/(login|signin|sign-in)(\/|$|\?)/i.test(url) && LOGIN_PATTERN.test(body.slice(0, 2000))) return "Login wall";
-  return null;
+  await recordStep(steps, name, fn);
 }
 
 async function findHref(page: PlaywrightPage, patterns: RegExp[]): Promise<string | null> {
@@ -374,65 +379,4 @@ async function findHref(page: PlaywrightPage, patterns: RegExp[]): Promise<strin
   return null;
 }
 
-function finish(
-  id: string,
-  input: { url: string; flowId: FlowId; goal?: string | null; userId: string; userEmail: string | null; scanId?: string | null },
-  started: number,
-  steps: FlowStep[],
-  status: "ok" | "error",
-  verdict: E2ERecord["verdict"],
-  summary: string,
-  error: string | null,
-): E2ERecord {
-  return {
-    id,
-    scanId: input.scanId ?? null,
-    url: input.url,
-    userId: input.userId,
-    userEmail: input.userEmail,
-    flowId: input.flowId,
-    goal: input.goal ?? null,
-    createdAt: new Date().toISOString(),
-    latencyMs: Date.now() - started,
-    status,
-    verdict,
-    summary,
-    steps,
-    error,
-  };
-}
-
-async function loadPlaywright(): Promise<typeof import("playwright") | null> {
-  try {
-    return await import("playwright");
-  } catch {
-    return null;
-  }
-}
-
-function chromePath(): string | undefined {
-  const candidates = [
-    process.env.PLAYWRIGHT_CHROMIUM_PATH,
-    process.env.CHROME_PATH,
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ].filter((value): value is string => Boolean(value));
-  return candidates.find((candidate) => existsSync(candidate));
-}
-
-function resolveChromiumPath(playwright: typeof import("playwright")): string | undefined {
-  if (process.env.AGENTX_FORCE_NO_CHROMIUM === "true") return undefined;
-  const system = chromePath();
-  if (system) return system;
-  try {
-    const bundled = playwright.chromium.executablePath();
-    if (bundled && existsSync(bundled)) return bundled;
-  } catch {
-    return undefined;
-  }
-  return undefined;
-}
-
-type PlaywrightPage = import("playwright").Page;
+type PlaywrightPage = import("playwright-core").Page;

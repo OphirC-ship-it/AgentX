@@ -46,6 +46,7 @@ export type CapabilityCard = {
   status: string;
   takeaway: string;
   tone: "good" | "watch" | "bad";
+  score: number;
 };
 
 export type SpotlightAction = {
@@ -126,6 +127,10 @@ export function buildCapabilityCards(scan: ScanRecord, preview?: DiagnosticsPrev
         : "watch";
   const conversionTone: CapabilityCard["tone"] = forms > 0 ? "good" : "bad";
 
+  const discoveryScore = Math.round((scan.subScores.access + scan.subScores.discovery) / 2);
+  const navigationScore = pagesTotal ? Math.round((pagesSmooth / pagesTotal) * 100) : scan.subScores.readability;
+  const conversionScore = forms > 0 ? 90 : 28;
+
   return [
     {
       id: "discovery",
@@ -134,6 +139,7 @@ export function buildCapabilityCards(scan: ScanRecord, preview?: DiagnosticsPrev
       status: discoveryTone === "good" ? "Strong" : discoveryTone === "watch" ? "Limited" : "Blocked",
       takeaway: tlsBroken ? "Unstable access" : `${assistants} assistants`,
       tone: discoveryTone,
+      score: tlsBroken ? Math.min(discoveryScore, 48) : discoveryScore,
     },
     {
       id: "navigation",
@@ -142,6 +148,7 @@ export function buildCapabilityCards(scan: ScanRecord, preview?: DiagnosticsPrev
       status: navigationTone === "good" ? "Smooth" : navigationTone === "watch" ? "Uneven" : "Blocked",
       takeaway: pagesTotal ? `${pagesSmooth} of ${pagesTotal} pages` : "Journey pending",
       tone: navigationTone,
+      score: navigationScore,
     },
     {
       id: "conversion",
@@ -150,6 +157,7 @@ export function buildCapabilityCards(scan: ScanRecord, preview?: DiagnosticsPrev
       status: forms > 0 ? "Ready" : "Blocked",
       takeaway: forms > 0 ? "Online form" : "No online form",
       tone: conversionTone,
+      score: conversionScore,
     },
   ];
 }

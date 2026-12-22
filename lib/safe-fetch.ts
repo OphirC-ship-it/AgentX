@@ -16,11 +16,14 @@ export type SafeFetchOptions = {
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
-  method?: "GET" | "HEAD";
+  method?: "GET" | "HEAD" | "POST";
   accept?: string;
   headers?: Record<string, string>;
+  body?: string;
   truncate?: boolean;
 };
+
+const MAX_POST_BODY_BYTES = 8_192;
 
 export type SafeFetchResult = {
   url: string;
@@ -48,7 +51,18 @@ export async function safeFetch(
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
-  const method = options.method ?? "GET";
+  let method = options.method ?? "GET";
+  let body = options.body;
+  if (method === "POST") {
+    if (typeof body !== "string") {
+      throw new Error("POST requests require a body.");
+    }
+    if (Buffer.byteLength(body) > MAX_POST_BODY_BYTES) {
+      throw new Error("POST body exceeded the size limit.");
+    }
+  } else {
+    body = undefined;
+  }
 
   let current = await assertSafeUrl(input);
   const original = current.toString();
@@ -67,6 +81,7 @@ export async function safeFetch(
       maxBytes,
       accept: options.accept,
       headers: options.headers,
+      body: method === "POST" ? body : undefined,
       truncate: options.truncate,
     });
     setCookies.push(...response.setCookies);
@@ -82,6 +97,10 @@ export async function safeFetch(
       const next = new URL(location, current);
       current = await assertSafeUrl(next);
       redirected = true;
+      if (response.status !== 307 && response.status !== 308) {
+        method = "GET";
+        body = undefined;
+      }
       continue;
     }
 
@@ -113,11 +132,12 @@ export async function safeFetchOptional(
 }
 
 type RequestOnceOptions = {
-  method: "GET" | "HEAD";
+  method: "GET" | "HEAD" | "POST";
   timeoutMs: number;
   maxBytes: number;
   accept?: string;
   headers?: Record<string, string>;
+  body?: string;
   truncate?: boolean;
 };
 
@@ -189,6 +209,12 @@ async function requestAddress(url: URL, address: string, options: RequestOnceOpt
           "Accept-Encoding": "gzip, deflate, br",
           Connection: "close",
           ...options.headers,
+          ...(options.body
+            ? {
+                "Content-Type": options.headers?.["Content-Type"] ?? "application/x-www-form-urlencoded",
+                "Content-Length": String(Buffer.byteLength(options.body)),
+              }
+            : {}),
         },
       },
       (res) => {
@@ -270,6 +296,7 @@ async function requestAddress(url: URL, address: string, options: RequestOnceOpt
     req.on("error", (error) => {
       if (!settled) reject(error);
     });
+    if (options.body) req.write(options.body);
     req.end();
   });
 }

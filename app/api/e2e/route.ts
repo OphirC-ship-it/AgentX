@@ -5,6 +5,7 @@ import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import { consumeQuota, getScan, saveE2E } from "@/lib/store";
 import type { FlowId } from "@/lib/types";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const FLOWS = new Set<FlowId>(["ecommerce", "pricing", "search", "custom"]);
@@ -72,8 +73,7 @@ export async function POST(request: Request) {
   } catch {
     return Response.json(
       {
-        error:
-          "The E2E flow tester could not start in this environment. The scan report is still available. Try again locally if Chromium is installed.",
+        error: "The E2E flow tester could not finish this run. Try the flow again in a moment.",
       },
       { status: 503 },
     );

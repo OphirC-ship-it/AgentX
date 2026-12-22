@@ -39,10 +39,11 @@ export function StatusBadge({ status }: { status: string }) {
     status === "Passed" ||
     status === "achievable" ||
     status === "Allowed" ||
-    status === "Cloudflare detected"
+    status === "Cloudflare detected" ||
+    status === "Good"
       ? "badge-works"
-      : status === "Partial" || status === "Unknown" || status === "Coming soon" || status === "Cloudflare not detected"
-        ? "badge-partial"
+      : status === "Partial" || status === "Unknown" || status === "Coming soon" || status === "Cloudflare not detected" || status === "Fair"
+        ? "badge-fair"
         : "badge-blocked";
   return <span className={`badge ${klass}`}>{status}</span>;
 }

@@ -1,7 +1,10 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
+import { ResultCard } from "@/components/ResultCard";
+import { explainMission } from "@/lib/check-explainers";
 import { missionReportText } from "@/lib/mission-report";
+import { scoreFromStepStatus } from "@/lib/result-score";
 import { readCachedScan } from "@/lib/scan-cache";
 import type { MissionResult } from "@/lib/types";
 
@@ -120,29 +123,34 @@ export function MissionBox({
       {error ? <p className="mt-4 text-sm text-[#fb7185]">{error}</p> : null}
       {result ? (
         <div className="mt-6 space-y-4" dir="ltr">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm text-[#9aa8bb]">Mission verdict</p>
-              <p className="text-2xl font-semibold tracking-tight">{humanVerdict(result.verdict)}</p>
-              <p className="mt-2 text-sm text-[#d5deea]" dir={rtl ? "rtl" : "ltr"}>
-                {result.plan.prompt}
-              </p>
-            </div>
-            <button className="btn btn-ghost" type="button" onClick={() => void copyReport()}>
-              {copied ? "Copied" : "Copy Mission Report for IT"}
-            </button>
-          </div>
-          <ol className="mission-rail">
+          <ResultCard
+            {...explainMission(humanVerdict(result.verdict), result.plan.prompt)}
+            details={
+              <div className="space-y-2">
+                <p>Mission prompt: {result.plan.prompt}</p>
+                <button className="btn btn-ghost" type="button" onClick={() => void copyReport()}>
+                  {copied ? "Copied" : "Copy Mission Report for IT"}
+                </button>
+              </div>
+            }
+          />
+          <ol className="space-y-3">
             {result.steps.map((step) => (
-              <li key={step.index} className="mission-rail-step">
-                <span className={`status-dot ${step.status === "succeeded" ? "status-good" : step.status === "friction" ? "status-watch" : "status-bad"}`} />
-                <div>
-                  <p className="font-semibold text-white">
-                    {step.index}. {step.goal}
-                  </p>
-                  <p className="mt-1 text-sm text-[#d5deea]">{humanStep(step.status)}</p>
-                  {step.itFix ? <p className="mt-1 text-sm text-[#f58220]">{plainFix(step.itFix)}</p> : null}
-                </div>
+              <li key={step.index}>
+                <ResultCard
+                  title={`${step.index}. ${step.goal}`}
+                  tested="We asked the assistant to complete this step on the live site."
+                  expected="The assistant should finish the step using a public page, button, or form."
+                  why="Each step shows whether a real customer task can continue."
+                  found={humanStep(step.status)}
+                  score={scoreFromStepStatus(step.status)}
+                  details={
+                    <div className="space-y-1">
+                      <p>Step status: {step.status}</p>
+                      {step.itFix ? <p>{plainFix(step.itFix)}</p> : <p>No IT fix was needed for this step.</p>}
+                    </div>
+                  }
+                />
               </li>
             ))}
           </ol>

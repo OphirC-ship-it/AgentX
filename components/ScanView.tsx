@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ScanForm } from "@/components/ScanForm";
 import { DeepDiagnosticsReport } from "@/components/DeepDiagnosticsReport";
+import { ResultCard } from "@/components/ResultCard";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { ExecutiveReport } from "@/components/ExecutiveReport";
 import { hostnameOf } from "@/lib/audit-report";
@@ -248,24 +249,30 @@ function ScanErrorCard({ url, details }: { url: string; details: ScanErrorDetail
 
   return (
     <section className="card p-6">
-      <p className="text-sm uppercase tracking-[0.16em] text-[#f58220]">Scan error</p>
-      <h2 className="mt-2 text-2xl font-semibold text-white">{details.headline}</h2>
-      <p className="mt-3 max-w-3xl text-sm leading-6 text-[#d5deea]">{plain(details.explanation)}</p>
-      <p className="mt-3 max-w-3xl text-sm leading-6 text-[#b7c2d4]">
-        <span className="font-semibold text-white">What to fix: </span>
-        {plain(details.recommendation)}
-      </p>
+      <ResultCard
+        title={details.headline}
+        tested="We tried to open the public site and read the homepage."
+        expected="The site should answer and show a readable public page."
+        why="If the homepage cannot be opened, assistants and customers never reach the business."
+        found={plain(details.explanation)}
+        score={24}
+        details={
+          <div className="space-y-2">
+            <p className="break-all font-mono text-xs leading-5">{details.technical}</p>
+            <p className="break-all text-xs">Scanned URL: {url}</p>
+            <p>
+              <span className="font-semibold text-white">What to fix: </span>
+              {plain(details.recommendation)}
+            </p>
+          </div>
+        }
+      />
       {details.wwwUrl ? (
         <button className="btn btn-primary mt-5" type="button" disabled={pending} onClick={() => void tryWww()}>
           {pending ? "Scanning…" : `Try ${details.wwwUrl}`}
         </button>
       ) : null}
       {retryError ? <p className="mt-3 text-sm text-[#fb7185]">{retryError}</p> : null}
-      <details className="mt-5 rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-[#b7c2d4]">
-        <summary className="cursor-pointer text-[#d5deea]">Technical details</summary>
-        <p className="mt-2 break-all font-mono text-xs leading-5">{details.technical}</p>
-        <p className="mt-2 break-all text-xs">Scanned URL: {url}</p>
-      </details>
     </section>
   );
 }

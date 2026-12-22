@@ -1,7 +1,9 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { StatusBadge } from "@/components/ScoreGauge";
+import { ResultCard } from "@/components/ResultCard";
+import { explainE2E } from "@/lib/check-explainers";
+import { scoreFromE2E, scoreFromStepStatus } from "@/lib/result-score";
 import type { E2ERecord, FlowId } from "@/lib/types";
 
 const FLOWS: Array<{ id: FlowId; label: string }> = [
@@ -41,11 +43,14 @@ export function E2EPanel({ scanId, url }: { scanId: string; url: string }) {
     }
   }
 
+  const mode = run?.executionMode || "Live Session Engine";
+  const score = run ? scoreFromE2E(run.steps, run.verdict) : 0;
+
   return (
     <section className="card p-6">
       <h2 className="text-xl font-semibold">E2E agent flow tester</h2>
       <p className="mt-2 text-sm leading-6 text-[#b7c2d4]">
-        Runs a real headless browser against this URL. The tester stops before payment, purchase, or credential entry.
+        Runs a live multi-step visit against this URL. Headless Chromium is used when available; otherwise the Live Session Engine keeps cookies and follows real pages. The tester stops before payment, purchase, or credential entry.
       </p>
       <form onSubmit={onSubmit} className="mt-5 space-y-4">
         <label className="block text-sm text-[#b7c2d4]">
@@ -80,21 +85,36 @@ export function E2EPanel({ scanId, url }: { scanId: string; url: string }) {
       {error ? <p className="mt-3 text-sm text-[#fb7185]">{error}</p> : null}
       {run ? (
         <div className="mt-6 space-y-3">
-          <div className="flex items-center gap-3">
-            <StatusBadge status={run.verdict} />
-            <p className="text-sm text-[#d5deea]">{run.summary}</p>
-          </div>
-          <ol className="space-y-2">
+          <ResultCard
+            {...explainE2E(run.summary, score, mode)}
+            eyebrow={mode}
+            details={
+              <div className="space-y-1">
+                <p>Execution mode: {mode}</p>
+                <p>Verdict: {run.verdict}</p>
+                <p>Latency: {run.latencyMs} ms</p>
+                {run.error ? <p>Error: {run.error}</p> : null}
+              </div>
+            }
+          />
+          <ol className="space-y-3">
             {run.steps.map((step) => (
-              <li key={step.index} className="rounded-xl border border-white/10 bg-black/20 p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="font-medium">
-                    {step.index}. {step.name}
-                  </p>
-                  <StatusBadge status={step.status} />
-                </div>
-                <p className="mt-2 text-sm text-[#b7c2d4]">{step.detail}</p>
-                {step.blocker ? <p className="mt-1 text-sm text-[#fb7185]">Blocker: {step.blocker}</p> : null}
+              <li key={step.index}>
+                <ResultCard
+                  title={`${step.index}. ${step.name}`}
+                  tested="We ran this live step against the public site."
+                  expected="The step should open the next public page or control without a blocker."
+                  why="Each step shows whether an assistant can keep moving through a real customer task."
+                  found={step.status === "Passed" ? "This step completed." : step.blocker || "This step did not complete."}
+                  score={scoreFromStepStatus(step.status)}
+                  details={
+                    <div className="space-y-1">
+                      <p>{step.detail}</p>
+                      {step.url ? <p>URL: {step.url}</p> : null}
+                      {step.blocker ? <p>Blocker: {step.blocker}</p> : null}
+                    </div>
+                  }
+                />
               </li>
             ))}
           </ol>

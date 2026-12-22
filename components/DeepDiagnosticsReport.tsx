@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ResultCard } from "@/components/ResultCard";
 import type { DeepDiagnosticIssue, ScanDiagnostics, TlsPoolReport } from "@/lib/types";
 
 export function DeepDiagnosticsReport({ diagnostics }: { diagnostics: ScanDiagnostics | null | undefined }) {
@@ -112,32 +113,22 @@ function TlsPoolTable({ pool }: { pool: TlsPoolReport }) {
 }
 
 function IssueCard({ issue }: { issue: DeepDiagnosticIssue }) {
+  const score = issue.severity === "critical" || issue.severity === "high" ? 28 : issue.severity === "medium" ? 54 : 68;
   return (
-    <article className="rounded-2xl border border-white/10 bg-black/20 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="badge badge-partial">{issue.severity}</span>
-        <h3 className="text-lg font-semibold">{issue.headline}</h3>
-      </div>
-      <dl className="mt-3 space-y-2 text-sm leading-6 text-[#d5deea]">
-        <div>
-          <dt className="font-semibold text-white">What we tested</dt>
-          <dd>{issue.whatWeTested}</dd>
+    <ResultCard
+      title={issue.headline}
+      tested={issue.whatWeTested}
+      expected="Public visits should succeed with a matching secure connection and readable pages."
+      why={issue.whyBrowserLooksFine}
+      found={issue.whatFailedAndWhy}
+      score={score}
+      details={
+        <div className="space-y-2">
+          <p>Exact fix: {issue.exactFix}</p>
+          {issue.verificationCommand ? <CopyCommand command={issue.verificationCommand} /> : null}
         </div>
-        <div>
-          <dt className="font-semibold text-white">What failed & why</dt>
-          <dd>{issue.whatFailedAndWhy}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold text-white">Why you might not see it in a browser</dt>
-          <dd>{issue.whyBrowserLooksFine}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold text-white">Exact fix</dt>
-          <dd>{issue.exactFix}</dd>
-        </div>
-      </dl>
-      {issue.verificationCommand ? <CopyCommand command={issue.verificationCommand} /> : null}
-    </article>
+      }
+    />
   );
 }
 
