@@ -19,9 +19,9 @@ function SignInInner() {
 
   return (
     <div className="card w-full p-7">
-      <h1 className="text-2xl font-semibold">Sign in to unlock the full report</h1>
+      <h1 className="text-2xl font-semibold">Sign in to AgentX</h1>
       <p className="mt-3 text-sm leading-6 text-[#93a0b5]">
-        Google Sign-In unlocks per-agent evidence, fix recommendations, and E2E agent flow tests.
+        Unlock the full AI Agent Readiness & Compatibility report, including per-agent evidence, fix recommendations, and E2E flow tests.
       </p>
       <div className="mt-6 space-y-3">
         {config?.google ? (

@@ -1,6 +1,6 @@
-# Agent Readiness Checker
+# AgentX
 
-MVP web app that scans a public website and scores how usable it is for AI agents and crawlers.
+AgentX is the AI Agent Readiness & Compatibility Checker. It scans a public website and scores how usable that site is for AI agents and crawlers.
 
 ## What it does
 
@@ -48,8 +48,8 @@ npm run build
 
 Notes:
 
-- Persistence is a local JSON store behind a repository interface (`lib/store.ts`). On Vercel it writes to `/tmp`, which is ephemeral. Swap the store for Postgres/Neon when you need durable multi-instance storage.
-- The E2E tester uses Playwright and a local Chrome/Chromium binary. Serverless hosts often cannot launch a full browser; the API returns a clear error in that case.
+- Persistence uses a JSON store behind a repository interface (`lib/store.ts`). When `DATABASE_URL` is not set, serverless and production runs write to `/tmp/agentx-store.json`. That fallback is ephemeral; swap the store for Postgres/Neon when you need durable multi-instance storage.
+- The E2E tester uses Playwright and Chrome/Chromium. If Chromium is unavailable in a serverless runtime, the API returns a clear message instead of crashing.
 - Every outbound fetch and browser navigation is checked by the SSRF guard: only `http`/`https`, public DNS results, and re-validated redirects.
 
 ## Safety

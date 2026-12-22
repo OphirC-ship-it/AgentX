@@ -23,6 +23,6 @@ export function isAdminEmail(email: string | null | undefined): boolean {
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
   if (!configured.length) return true;
-  if (demoAuthEnabled() && email.toLowerCase() === "demo@agent-readiness.local") return true;
+  if (demoAuthEnabled() && email.toLowerCase() === "demo@agentx.local") return true;
   return configured.includes(email.toLowerCase());
 }

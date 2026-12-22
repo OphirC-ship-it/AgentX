@@ -114,7 +114,7 @@ describe("API endpoints", () => {
     expect(admin.status).toBe(401);
 
     vi.mocked(auth).mockResolvedValue({
-      user: { id: "demo-user", email: "demo@agent-readiness.local", name: "Demo User" },
+      user: { id: "demo-user", email: "demo@agentx.local", name: "Demo User" },
       expires: new Date(Date.now() + 60_000).toISOString(),
     } as never);
 

@@ -29,8 +29,11 @@ export function E2EPanel({ scanId, url }: { scanId: string; url: string }) {
         body: JSON.stringify({ scanId, url, flowId, goal: flowId === "custom" ? goal : undefined }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "E2E run failed.");
+      if (!response.ok) throw new Error(data.error || data.summary || "E2E run failed.");
       setRun(data);
+      if (data.status === "error") {
+        setError(data.summary || data.error || "E2E run failed.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "E2E run failed.");
     } finally {

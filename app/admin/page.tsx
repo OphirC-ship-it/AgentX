@@ -19,7 +19,7 @@ export default async function AdminPage() {
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-5 py-10">
       <div>
-        <p className="text-sm uppercase tracking-[0.16em] text-[#3ee0b2]">Back office</p>
+        <p className="text-sm uppercase tracking-[0.16em] text-[#3ee0b2]">AgentX back office</p>
         <h1 className="mt-2 text-3xl font-semibold">Recent scans and E2E runs</h1>
       </div>
       <section className="grid gap-4 sm:grid-cols-3">

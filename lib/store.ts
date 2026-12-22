@@ -3,34 +3,65 @@ import path from "node:path";
 import type { E2ERecord, QuotaRecord, ScanRecord, StoreShape } from "@/lib/types";
 
 const EMPTY: StoreShape = { scans: [], e2eRuns: [], quotas: {} };
+const TMP_STORE_PATH = "/tmp/agentx-store.json";
 
 let writeChain: Promise<unknown> = Promise.resolve();
+let resolvedStorePath: string | null = null;
+
+export function isServerlessRuntime(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.VERCEL_ENV ||
+      process.env.NEXT_RUNTIME === "edge",
+  );
+}
 
 export function storePath(): string {
+  if (resolvedStorePath) return resolvedStorePath;
   if (process.env.STORE_PATH) return process.env.STORE_PATH;
-  if (process.env.VERCEL) return "/tmp/agent-readiness-store.json";
+  // No external database URL: keep writes off the read-only serverless filesystem.
+  if (!process.env.DATABASE_URL && (isServerlessRuntime() || process.env.NODE_ENV === "production")) {
+    return TMP_STORE_PATH;
+  }
   return path.join(process.cwd(), "data", "store.json");
 }
 
 async function readStore(): Promise<StoreShape> {
-  try {
-    const raw = await readFile(/* turbopackIgnore: true */ storePath(), "utf8");
-    const parsed = JSON.parse(raw) as StoreShape;
-    return {
-      scans: parsed.scans ?? [],
-      e2eRuns: parsed.e2eRuns ?? [],
-      quotas: parsed.quotas ?? {},
-    };
-  } catch {
-    return structuredClone(EMPTY);
+  const primary = storePath();
+  const candidates = primary === TMP_STORE_PATH || process.env.STORE_PATH ? [primary] : [primary, TMP_STORE_PATH];
+  for (const file of candidates) {
+    try {
+      const raw = await readFile(/* turbopackIgnore: true */ file, "utf8");
+      const parsed = JSON.parse(raw) as StoreShape;
+      return {
+        scans: parsed.scans ?? [],
+        e2eRuns: parsed.e2eRuns ?? [],
+        quotas: parsed.quotas ?? {},
+      };
+    } catch {
+      // Try the serverless fallback path next.
+    }
   }
+  return structuredClone(EMPTY);
 }
 
 async function writeStore(store: StoreShape): Promise<void> {
-  const file = storePath();
+  const payload = JSON.stringify(store, null, 2);
+  const primary = storePath();
+  try {
+    await writeStoreFile(primary, payload);
+  } catch (error) {
+    if (primary === TMP_STORE_PATH) throw error;
+    resolvedStorePath = TMP_STORE_PATH;
+    await writeStoreFile(TMP_STORE_PATH, payload);
+  }
+}
+
+async function writeStoreFile(file: string, payload: string): Promise<void> {
   await mkdir(/* turbopackIgnore: true */ path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
-  await writeFile(/* turbopackIgnore: true */ temp, JSON.stringify(store, null, 2), "utf8");
+  await writeFile(/* turbopackIgnore: true */ temp, payload, "utf8");
   await rename(/* turbopackIgnore: true */ temp, file);
 }
 
@@ -124,6 +155,7 @@ export async function listQuotas(): Promise<QuotaRecord[]> {
 }
 
 export async function resetStoreForTests(): Promise<void> {
+  resolvedStorePath = null;
   await withLock(async () => {
     await writeStore(structuredClone(EMPTY));
   });

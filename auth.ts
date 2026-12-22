@@ -28,7 +28,7 @@ if (demoAuthEnabled()) {
       authorize: async () => ({
         id: "demo-user",
         name: "Demo User",
-        email: "demo@agent-readiness.local",
+        email: "demo@agentx.local",
       }),
     }),
   );
@@ -36,7 +36,7 @@ if (demoAuthEnabled()) {
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
-  secret: process.env.AUTH_SECRET || "dev-only-agent-readiness-secret-change-me",
+  secret: process.env.AUTH_SECRET || "dev-only-agentx-secret-change-me",
   session: { strategy: "jwt" },
   providers,
   pages: {

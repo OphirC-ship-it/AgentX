@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Agent Readiness Checker",
-  description: "Scan any public website for AI agent readiness, crawler access, and compatibility.",
+  title: "AgentX — AI Agent Readiness & Compatibility Checker",
+  description: "AgentX scans any public website and scores how ready it is for AI agents, crawlers, and compatibility checks.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -10,7 +10,7 @@ import {
 } from "@/lib/ssrf";
 
 export const SCAN_USER_AGENT =
-  "AgentReadinessChecker/0.1 (+https://github.com/agent-readiness-checker; compatibility scan)";
+  "AgentX/0.1 (+https://agentx.local; AI Agent Readiness & Compatibility Checker)";
 
 export type SafeFetchOptions = {
   timeoutMs?: number;

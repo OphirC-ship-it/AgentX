@@ -8,6 +8,9 @@ const PAYMENT_PATTERN =
 const LOGIN_PATTERN = /\b(sign in|log in|login|password)\b/i;
 const CAPTCHA_PATTERN = /verify you are human|cf-challenge|just a moment|attention required|checking your browser|complete the captcha|please complete the security check/i;
 
+export const CHROMIUM_UNAVAILABLE_MESSAGE =
+  "E2E flow tests need Chrome or Chromium, which is not available in this serverless environment. The scan and per-agent report still work. Run AgentX locally, or on a host with Chromium installed, to use the flow tester.";
+
 export const FLOW_PRESETS: Array<{ id: FlowId; name: string; description: string }> = [
   {
     id: "ecommerce",
@@ -46,20 +49,26 @@ export async function runE2EFlow(input: {
   try {
     const safeUrl = await assertSafeUrl(input.url);
     const playwright = await loadPlaywright();
-    if (!playwright) {
-      return finish(id, input, started, steps, "error", "error", "Playwright is not available in this environment.", "Headless browser runtime is missing.");
+    const executablePath = playwright ? resolveChromiumPath(playwright) : undefined;
+    if (!playwright || !executablePath) {
+      return finish(id, input, started, steps, "error", "error", CHROMIUM_UNAVAILABLE_MESSAGE, CHROMIUM_UNAVAILABLE_MESSAGE);
     }
 
-    const browser = await playwright.chromium.launch({
-      headless: true,
-      executablePath: chromePath(),
-      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
-    });
+    let browser: import("playwright").Browser;
+    try {
+      browser = await playwright.chromium.launch({
+        headless: true,
+        executablePath,
+        args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+      });
+    } catch {
+      return finish(id, input, started, steps, "error", "error", CHROMIUM_UNAVAILABLE_MESSAGE, CHROMIUM_UNAVAILABLE_MESSAGE);
+    }
 
     try {
       const context = await browser.newContext({
         userAgent:
-          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 AgentReadinessE2E/0.1",
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 AgentX-E2E/0.1",
         viewport: { width: 1280, height: 800 },
       });
       const page = await context.newPage();
@@ -410,6 +419,19 @@ function chromePath(): string | undefined {
     "/usr/bin/chromium-browser",
   ].filter((value): value is string => Boolean(value));
   return candidates.find((candidate) => existsSync(candidate));
+}
+
+function resolveChromiumPath(playwright: typeof import("playwright")): string | undefined {
+  if (process.env.AGENTX_FORCE_NO_CHROMIUM === "true") return undefined;
+  const system = chromePath();
+  if (system) return system;
+  try {
+    const bundled = playwright.chromium.executablePath();
+    if (bundled && existsSync(bundled)) return bundled;
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 type PlaywrightPage = import("playwright").Page;

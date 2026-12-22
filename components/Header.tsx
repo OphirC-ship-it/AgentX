@@ -11,11 +11,11 @@ export function Header() {
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4">
         <Link href="/" className="flex items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#3ee0b2] text-sm font-black text-[#042018]">
-            AR
+            AX
           </span>
           <span>
-            <span className="block text-sm font-semibold tracking-wide">Agent Readiness</span>
-            <span className="block text-xs text-[#93a0b5]">Compatibility checker</span>
+            <span className="block text-sm font-semibold tracking-wide">AgentX</span>
+            <span className="block text-xs text-[#93a0b5]">AI Agent Readiness & Compatibility Checker</span>
           </span>
         </Link>
         <nav className="flex items-center gap-3 text-sm">

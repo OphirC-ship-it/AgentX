@@ -14,13 +14,13 @@ export default function HomePage() {
       <section className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
         <div>
           <p className="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-[#3ee0b2]">
-            AI Agent Readiness
+            AgentX
           </p>
           <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">
             See whether AI agents can actually use your website.
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-[#93a0b5]">
-            Run a free scan of any public URL. Get an Agent Readiness Score, crawler access signals,
+            AgentX is the AI Agent Readiness & Compatibility Checker. Run a free scan of any public URL. Get an Agent Readiness Score, crawler access signals,
             and a clear picture of where ChatGPT, Claude, Perplexity, Grok, and browser agents get blocked.
           </p>
           <div className="mt-8">

@@ -60,7 +60,7 @@ export function ScanView({ id }: { id: string }) {
       ) : (
         <>
           <section className="card grid gap-6 p-6 md:grid-cols-[180px_1fr] md:items-center">
-            <ScoreGauge score={scan.overallScore} label="Agent Readiness Score" />
+            <ScoreGauge score={scan.overallScore} label="AgentX Readiness Score" />
             <div>
               <h2 className="text-xl font-semibold">How open and agent-friendly this site is</h2>
               <ul className="mt-4 space-y-2 text-sm leading-6 text-[#c5d0e0]">

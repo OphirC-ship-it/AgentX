@@ -48,14 +48,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const run = await runE2EFlow({
-    url,
-    flowId,
-    goal: body.goal ?? null,
-    userId: session.user.id,
-    userEmail: session.user.email ?? null,
-    scanId: body.scanId ?? null,
-  });
-  await saveE2E(run);
-  return Response.json({ ...run, quota });
+  try {
+    const run = await runE2EFlow({
+      url,
+      flowId,
+      goal: body.goal ?? null,
+      userId: session.user.id,
+      userEmail: session.user.email ?? null,
+      scanId: body.scanId ?? null,
+    });
+    await saveE2E(run);
+    return Response.json({ ...run, quota });
+  } catch {
+    return Response.json(
+      {
+        error:
+          "The E2E flow tester could not start in this environment. The scan report is still available. Try again locally if Chromium is installed.",
+      },
+      { status: 503 },
+    );
+  }
 }
