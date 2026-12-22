@@ -10,6 +10,7 @@ import { DeepDiagnosticsReport } from "@/components/DeepDiagnosticsReport";
 import {
   buildAgentMatrix,
   filterAgentMatrix,
+  hostnameOf,
   type MatrixFilter,
 } from "@/lib/audit-report";
 import {
@@ -33,7 +34,7 @@ import {
   explainPillar,
   explainTicket,
 } from "@/lib/check-explainers";
-import { tierFromScore } from "@/lib/result-score";
+import { tierColor, tierFromScore, type VerdictTier } from "@/lib/result-score";
 import type { AgentJourney, AuditDepthReport, ScanRecord, TeaserScan } from "@/lib/types";
 
 type ReportScan = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
@@ -86,7 +87,8 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
         <div className="grid items-center gap-8 lg:grid-cols-[168px_1fr]">
           <ScoreGauge score={scan.overallScore} />
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#29d4e8]">Agent readiness</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#22D3EE]">Target domain</p>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-[#F8FAFC]">{hostnameOf(scan.url)}</p>
             <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-white sm:text-[2.35rem] sm:leading-tight">
               {verdict}
             </h2>
@@ -132,7 +134,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
             type="button"
             role="tab"
             aria-selected={tab === item.id}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === item.id ? "bg-white text-black" : "border border-white/10 text-[#d5deea]"}`}
+            className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === item.id ? "bg-[#22D3EE] text-[#060913]" : "border border-[#1E293B] text-[#CBD5E1]"}`}
             onClick={() => setTab(item.id)}
           >
             {item.label}
@@ -180,8 +182,9 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
 
           <p className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#b7c2d4]">{safeStrip}</p>
 
-          <section className="glass-panel p-6">
-            <h3 className="text-xl font-semibold tracking-tight">AI assistants at a glance</h3>
+          <section className="glass-panel report-accent p-6">
+            <h3 className="text-xl font-semibold tracking-tight">AI identity and content parity</h3>
+            <ParityBars scan={full} assistants={assistants} />
             <div className="mt-5 grid gap-3 lg:grid-cols-2">
               {assistants.map((card) => (
                 <ResultCard key={card.id} {...explainAssistant(card)} details={<p>Assistant status: {card.status}</p>} />
@@ -253,7 +256,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
                         <button
                           key={item}
                           type="button"
-                          className={`rounded-full px-3 py-1.5 text-sm ${filter === item ? "bg-[#29d4e8] text-[#031016]" : "border border-white/10"}`}
+                          className={`rounded-full px-3 py-1.5 text-sm ${filter === item ? "bg-[#22D3EE] text-[#060913]" : "border border-[#1E293B]"}`}
                           onClick={() => setFilter(item)}
                         >
                           {item === "gap" ? "Enforcement Gap" : item[0].toUpperCase() + item.slice(1)}
@@ -293,7 +296,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
       ) : null}
 
       {toast ? (
-        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#29d4e8] px-4 py-2 text-sm font-semibold text-[#031016]">
+        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#22D3EE] px-4 py-2 text-sm font-semibold text-[#060913]">
           {toast}
         </div>
       ) : null}
@@ -323,8 +326,9 @@ function JourneyMap({
   const check = open ? buildJourneyCheck(open) : null;
 
   return (
-    <section className="glass-panel p-6">
+    <section className="glass-panel report-accent p-6">
       <h3 className="text-xl font-semibold tracking-tight">Live agent journey</h3>
+      <p className="mt-2 text-sm text-[#94A3B8]">Homepage → Step 1 → Step 2 → Step 3</p>
       <ol className="journey-pipeline mt-8">
         {journey.steps.map((step) => {
           const status = journeyHumanStatus(step);
@@ -336,7 +340,9 @@ function JourneyMap({
                 className={`journey-card ${openStep === step.index ? "journey-card-active" : ""}`}
                 onClick={() => onToggle(openStep === step.index ? null : step.index)}
               >
-                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9aa8bb]">Step {step.index}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#22D3EE]">
+                  {step.index === 1 ? "Homepage" : `Step ${step.index - 1}`}
+                </span>
                 <span className="mt-2 block text-base font-semibold tracking-tight text-white">{cleanPageName(step.label)}</span>
                 <span className="mt-3">
                   <VerdictBadge tier={explained.tier} score={explained.score} />
@@ -372,20 +378,63 @@ function JourneyMap({
 
 function AuditDepthStrip({ strip }: { strip: AuditDepthReport["strip"] }) {
   const items = [
-    { label: "Live checks", value: String(strip.liveChecks) },
+    { label: "Live Checks", value: String(strip.liveChecks) },
     { label: "Identities", value: String(strip.identitiesSimulated) },
-    { label: "Repeat visits", value: String(strip.repeatVisits) },
-    { label: "Internal pages", value: String(strip.internalPagesWalked) },
-    { label: "Secure nodes", value: String(strip.dnsSslNodesVerified) },
-    { label: "Scan time", value: `${(strip.scanDurationMs / 1000).toFixed(1)}s` },
+    { label: "Repeat Visits", value: String(strip.repeatVisits) },
+    { label: "Pages Walked", value: String(strip.internalPagesWalked) },
+    { label: "SSL/DNS Nodes", value: String(strip.dnsSslNodesVerified) },
   ];
   return (
-    <div className="mt-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {items.map((item) => (
-        <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9aa8bb]">{item.label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-white">{item.value}</p>
+        <div key={item.label} className="kpi-tile">
+          <p className="text-2xl font-semibold tracking-tight text-white">{item.value}</p>
+          <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">{item.label}</p>
         </div>
+      ))}
+    </div>
+  );
+}
+
+function ParityBars({
+  scan,
+  assistants,
+}: {
+  scan: ScanRecord;
+  assistants: ReturnType<typeof buildAssistantGlance>;
+}) {
+  const probes = scan.reliability?.probes ?? scan.signals?.reliability?.probes ?? [];
+  const cards = probes.length
+    ? probes.map((probe) => ({
+        id: probe.id,
+        name: probe.name,
+        detail: `${probe.declaredPolicy} · ${probe.similarityPct ?? "n/a"}% parity`,
+        pct: probe.similarityPct ?? 0,
+        tier: (probe.verdict === "identical" || probe.verdict === "markdown_native" ? "Good" : probe.verdict === "degraded_partial" ? "Fair" : "Poor") as VerdictTier,
+      }))
+    : assistants.map((card) => ({
+        id: card.id,
+        name: card.name,
+        detail: card.status,
+        pct: card.status === "Can browse" ? 100 : card.status === "Friction" ? 55 : 8,
+        tier: (card.status === "Can browse" ? "Good" : card.status === "Friction" ? "Fair" : "Poor") as VerdictTier,
+      }));
+
+  return (
+    <div className="mt-5 grid gap-3 md:grid-cols-2">
+      {cards.map((card) => (
+        <article key={card.id} className="rounded-xl border border-[#1E293B] bg-[#0F172A] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-semibold text-[#F8FAFC]">{card.name}</p>
+            <span className="text-xs font-semibold" style={{ color: tierColor(card.tier) }}>
+              {card.tier}
+            </span>
+          </div>
+          <p className="mt-2 text-sm text-[#94A3B8]">{card.detail}</p>
+          <div className="parity-bar mt-3">
+            <span style={{ width: `${Math.max(4, card.pct)}%`, background: tierColor(card.tier) }} />
+          </div>
+        </article>
       ))}
     </div>
   );
@@ -393,7 +442,7 @@ function AuditDepthStrip({ strip }: { strip: AuditDepthReport["strip"] }) {
 
 function WhatWeTested({ pillars }: { pillars: AuditDepthReport["pillars"] }) {
   return (
-    <section className="glass-panel p-6">
+    <section className="glass-panel report-accent p-6">
       <h3 className="text-xl font-semibold tracking-tight">What We Tested & What We Found</h3>
       <div className="mt-5 space-y-3">
         {pillars.map((pillar) => (

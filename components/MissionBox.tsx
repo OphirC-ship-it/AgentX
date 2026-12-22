@@ -80,7 +80,7 @@ export function MissionBox({
   }
 
   return (
-    <section className="glass-panel p-6">
+    <section className="glass-panel report-accent p-6">
       <h2 className="text-xl font-semibold tracking-tight">Test a real mission</h2>
       <form onSubmit={onSubmit} className="mt-5 space-y-4">
         {allowUrlEdit ? (

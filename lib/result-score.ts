@@ -48,7 +48,7 @@ export function tierClass(tier: VerdictTier): string {
 }
 
 export function tierColor(tier: VerdictTier): string {
-  if (tier === "Good") return "#34d399";
-  if (tier === "Fair") return "#f5b942";
-  return "#fb7185";
+  if (tier === "Good") return "#10B981";
+  if (tier === "Fair") return "#F59E0B";
+  return "#FB7185";
 }

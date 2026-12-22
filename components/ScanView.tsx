@@ -167,8 +167,8 @@ export function ScanView({ id }: { id: string }) {
             unoptimized
           />
           <div className="min-w-0">
-            <p className="text-sm uppercase tracking-[0.16em] text-[#f58220]">Scan result</p>
-            <p className="mt-1 text-xs text-[#29d4e8]">McCann Digital · The Agent & The Caveman</p>
+            <p className="text-sm uppercase tracking-[0.16em] text-[#22D3EE]">AgentX // AI readiness report</p>
+            <p className="mt-1 text-xs text-[#94A3B8]">McCann Digital · The Agent & The Caveman</p>
             <h1 className="mt-2 max-w-full break-words text-3xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
               {hostnameOf(scan.url)}
             </h1>

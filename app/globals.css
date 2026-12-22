@@ -1,19 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #000000;
-  --bg-elev: #090b0f;
-  --bg-soft: #0e1218;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-cyan: rgba(41, 212, 232, 0.28);
-  --text: #f7fbff;
-  --muted: #b7c2d4;
-  --accent: #29d4e8;
-  --accent-2: #2dd4e4;
+  --bg: #060913;
+  --bg-elev: #0b1120;
+  --bg-soft: #0f172a;
+  --card: #0f172a;
+  --card-alt: #111c33;
+  --line: #1e293b;
+  --line-cyan: rgba(34, 211, 238, 0.28);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #22d3ee;
+  --accent-2: #8b5cf6;
   --ember: #f58220;
-  --warn: #f58220;
+  --warn: #f59e0b;
   --bad: #fb7185;
-  --good: #34d399;
+  --good: #10b981;
 }
 
 @theme inline {
@@ -36,8 +38,8 @@ body {
 body {
   margin: 0;
   background:
-    radial-gradient(900px 420px at 78% 8%, rgba(41, 212, 232, 0.12), transparent 52%),
-    radial-gradient(700px 360px at 12% 100%, rgba(245, 130, 32, 0.08), transparent 50%),
+    radial-gradient(900px 420px at 78% 8%, rgba(34, 211, 238, 0.12), transparent 52%),
+    radial-gradient(700px 360px at 12% 100%, rgba(139, 92, 246, 0.1), transparent 50%),
     var(--bg);
   color: var(--text);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
@@ -54,19 +56,35 @@ button.google-signin {
 
 .card,
 .glass-panel {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 20px;
 }
 
 .glass-hero {
-  background: #090c12;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 28px;
   box-shadow:
-    0 0 0 1px rgba(41, 212, 232, 0.08),
+    0 0 0 1px rgba(34, 211, 238, 0.08),
     0 24px 80px rgba(0, 0, 0, 0.45),
-    0 0 70px rgba(41, 212, 232, 0.08);
+    0 0 70px rgba(34, 211, 238, 0.08);
+}
+
+.glass-hero::before,
+.report-accent::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, #22d3ee, #8b5cf6, #10b981);
+}
+
+.report-accent {
+  position: relative;
+  overflow: hidden;
 }
 
 .badge {
@@ -81,26 +99,44 @@ button.google-signin {
 
 .badge-works,
 .badge-good {
-  background: rgba(52, 211, 153, 0.14);
+  background: rgba(16, 185, 129, 0.14);
   color: var(--good);
 }
 
 .badge-partial,
 .badge-fair {
-  background: rgba(245, 185, 66, 0.16);
-  color: #f5b942;
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
 }
 
 .result-card {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 20px;
-  padding: 1.15rem 1.2rem;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 16px;
+  padding: 1.15rem 1.2rem 1.15rem 1.35rem;
+}
+
+.result-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #10b981;
+}
+
+.result-card-fair::before {
+  background: #f59e0b;
+}
+
+.result-card-poor::before {
+  background: #fb7185;
 }
 
 .result-log {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+  background: #0b1120;
   border-radius: 14px;
   padding: 0.75rem 0.9rem;
 }
@@ -108,7 +144,36 @@ button.google-signin {
 .result-log > summary {
   cursor: pointer;
   font-weight: 650;
-  color: #d5deea;
+  color: #cbd5e1;
+}
+
+.kpi-tile {
+  border: 1px solid var(--line);
+  background: var(--card-alt);
+  border-radius: 12px;
+  padding: 0.9rem 0.95rem;
+}
+
+.kpi-tile::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 2px;
+  margin-bottom: 0.7rem;
+  background: #22d3ee;
+}
+
+.parity-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #1e293b;
+}
+
+.parity-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
 }
 
 .status-dot {
@@ -120,13 +185,13 @@ button.google-signin {
 }
 
 .status-good {
-  background: #34d399;
-  color: #34d399;
+  background: #10b981;
+  color: #10b981;
 }
 
 .status-watch {
-  background: #f5b942;
-  color: #f5b942;
+  background: #f59e0b;
+  color: #f59e0b;
 }
 
 .status-bad {
@@ -152,15 +217,15 @@ button.google-signin {
 .journey-card {
   width: 100%;
   text-align: left;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
   padding: 1rem 1.1rem;
 }
 
 .journey-card-active {
-  border-color: rgba(41, 212, 232, 0.45);
-  box-shadow: 0 0 0 1px rgba(41, 212, 232, 0.18), 0 0 28px rgba(41, 212, 232, 0.12);
+  border-color: rgba(34, 211, 238, 0.45);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.18), 0 0 28px rgba(34, 211, 238, 0.12);
 }
 
 .journey-node:not(:last-child)::after {
@@ -168,8 +233,8 @@ button.google-signin {
   width: 2px;
   height: 22px;
   margin: 0 auto;
-  background: linear-gradient(#29d4e8, rgba(99, 102, 241, 0.35));
-  box-shadow: 0 0 12px rgba(41, 212, 232, 0.45);
+  background: linear-gradient(#22d3ee, #8b5cf6);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
 }
 
 .mission-command {
@@ -178,9 +243,9 @@ button.google-signin {
   align-items: center;
   padding: 0.45rem;
   border-radius: 18px;
-  border: 1px solid rgba(41, 212, 232, 0.35);
-  background: #090c12;
-  box-shadow: 0 0 28px rgba(41, 212, 232, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  background: #0b1120;
+  box-shadow: 0 0 28px rgba(34, 211, 238, 0.12);
 }
 
 .mission-input {
@@ -208,8 +273,8 @@ button.google-signin {
   align-items: start;
   padding: 0.9rem 1rem;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  background: var(--card);
 }
 
 @media (min-width: 768px) {
@@ -263,7 +328,7 @@ button.google-signin {
 
 .btn-primary {
   background: var(--accent);
-  color: #031016;
+  color: #060913;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -280,15 +345,15 @@ button.google-signin {
   width: 100%;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: #07090d;
+  background: #0b1120;
   color: var(--text);
   padding: 0.9rem 1rem;
   outline: none;
 }
 
 .input:focus {
-  border-color: rgba(41, 212, 232, 0.8);
-  box-shadow: 0 0 0 3px rgba(41, 212, 232, 0.16);
+  border-color: rgba(34, 211, 238, 0.8);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
 }
 
 .hero-art {

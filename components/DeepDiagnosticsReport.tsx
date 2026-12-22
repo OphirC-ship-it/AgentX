@@ -10,10 +10,10 @@ export function DeepDiagnosticsReport({ diagnostics }: { diagnostics: ScanDiagno
 
   return (
     <section className="card p-6">
-      <p className="text-sm uppercase tracking-[0.16em] text-[#f58220]">Signed-in audit</p>
+      <p className="text-sm uppercase tracking-[0.16em] text-[#22D3EE]">Signed-in audit</p>
       <h2 className="mt-2 text-2xl font-semibold">Deep Technical & Root-Cause Analysis</h2>
       {tlsClean ? (
-        <p className="mt-3 text-sm leading-6 text-[#34d399]">All DNS/TLS endpoints healthy</p>
+        <p className="mt-3 text-sm leading-6 text-[#10B981]">All DNS/TLS endpoints healthy</p>
       ) : diagnostics.tlsPool?.diagnosis ? (
         <p className="mt-3 text-sm leading-6 text-[#f58220]">{diagnostics.tlsPool.diagnosis.impactSummary}</p>
       ) : (
@@ -137,7 +137,7 @@ function CopyCommand({ command }: { command: string }) {
   return (
     <div className="mt-3 rounded-xl border border-white/10 bg-black/30 p-3">
       <p className="text-xs uppercase tracking-[0.12em] text-[#b7c2d4]">DevOps verification</p>
-      <code className="mt-2 block break-all font-mono text-xs text-[#29d4e8]">{command}</code>
+      <code className="mt-2 block break-all font-mono text-xs text-[#22D3EE]">{command}</code>
       <button
         className="btn btn-ghost mt-3 px-3 py-2 text-xs"
         type="button"

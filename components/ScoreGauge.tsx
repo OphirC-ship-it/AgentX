@@ -1,34 +1,41 @@
+import { clampScore, tierColor, tierFromScore } from "@/lib/result-score";
+
 export function ScoreGauge({ score, label }: { score: number; label?: string }) {
-  const clamped = Math.max(0, Math.min(100, score));
+  const clamped = clampScore(score);
+  const tier = tierFromScore(clamped);
+  const color = tierColor(tier);
   const radius = 54;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (clamped / 100) * circumference;
-  const color = clamped >= 75 ? "#29d4e8" : clamped >= 50 ? "#f58220" : "#fb7185";
 
   return (
-    <div className="flex flex-col items-center">
-      <svg width="148" height="148" viewBox="0 0 148 148" aria-label={`Score ${clamped} out of 100`}>
-        <circle cx="74" cy="74" r={radius} fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth="12" />
+    <div className="score-gauge flex flex-col items-center">
+      <svg width="156" height="156" viewBox="0 0 156 156" aria-label={`Score ${clamped} out of 100`}>
+        <circle cx="78" cy="78" r="70" fill="#111C33" stroke="#1E293B" strokeWidth="1" />
+        <circle cx="78" cy="78" r={radius} fill="none" stroke="#1E293B" strokeWidth="8" />
         <circle
-          cx="74"
-          cy="74"
+          cx="78"
+          cy="78"
           r={radius}
           fill="none"
           stroke={color}
-          strokeWidth="12"
+          strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          transform="rotate(-90 74 74)"
+          transform="rotate(-90 78 78)"
         />
-        <text x="74" y="70" textAnchor="middle" fill="#e8eef7" fontSize="32" fontWeight="700">
+        <text x="78" y="74" textAnchor="middle" fill="#F8FAFC" fontSize="32" fontWeight="700">
           {clamped}
         </text>
-        <text x="74" y="92" textAnchor="middle" fill="#b7c2d4" fontSize="12">
+        <text x="78" y="96" textAnchor="middle" fill="#94A3B8" fontSize="12">
           / 100
         </text>
       </svg>
-      {label ? <p className="mt-1 text-sm text-[#b7c2d4]">{label}</p> : null}
+      <span className="badge mt-2" style={{ color, border: `1px solid ${color}55`, background: "#111C33" }}>
+        {tier}
+      </span>
+      {label ? <p className="mt-1 text-sm text-[#94A3B8]">{label}</p> : null}
     </div>
   );
 }

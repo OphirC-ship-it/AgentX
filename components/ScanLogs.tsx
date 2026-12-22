@@ -123,7 +123,7 @@ export function ScanLogs() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm uppercase tracking-[0.16em] text-[#f58220]">AgentX scan history</p>
+        <p className="text-sm uppercase tracking-[0.16em] text-[#22D3EE]">AgentX scan history</p>
         <h1 className="mt-2 text-3xl font-semibold">Scan Logs</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-[#b7c2d4]">
           Every scan is recorded with its score, Cloudflare policy summary, and full result so a report can be reopened later.
@@ -137,9 +137,9 @@ export function ScanLogs() {
         <Stat label="Allowing Agents" value={String(stats.allowingAgents)} />
       </section>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-[rgba(41,212,232,0.28)] bg-[#090b0f] p-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-[#b7c2d4]">
-          Storage mode: <span className="font-semibold text-[#29d4e8]">{storageMode}</span>
+      <div className="report-accent flex flex-col gap-3 rounded-2xl border border-[#1E293B] bg-[#0F172A] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-[#94A3B8]">
+          Storage mode: <span className="font-semibold text-[#22D3EE]">{storageMode}</span>
         </p>
         {storageMode === "ephemeral-file" ? (
           <p className="text-xs leading-5 text-[#b7c2d4]">
@@ -187,7 +187,7 @@ export function ScanLogs() {
       {visible.length === 0 ? (
         <section className="card p-6 text-sm text-[#b7c2d4]">
           No scan logs yet. Run a scan from the{" "}
-          <Link href="/" className="text-[#29d4e8]">
+          <Link href="/" className="text-[#22D3EE]">
             homepage
           </Link>{" "}
           and it will appear here.
@@ -224,7 +224,7 @@ export function ScanLogs() {
               <article key={entry.id} className="card p-4">
                 <p className="text-xs text-[#b7c2d4]">{formatTime(entry.createdAt)}</p>
                 <p className="mt-2 break-all font-semibold">{entry.targetUrl || "Unknown URL"}</p>
-                <p className="text-xs text-[#29d4e8]">{entry.hostname || "No domain"}</p>
+                <p className="text-xs text-[#22D3EE]">{entry.hostname || "No domain"}</p>
                 {entry.userEmail ? <p className="mt-1 text-xs text-[#b7c2d4]">{entry.userEmail}</p> : null}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <ScoreBadge entry={entry} />
@@ -253,7 +253,7 @@ export function ScanLogs() {
         <section className="card p-5" id="scan-log-details">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm uppercase tracking-[0.16em] text-[#f58220]">Scan details</p>
+              <p className="text-sm uppercase tracking-[0.16em] text-[#22D3EE]">Scan details</p>
               <h2 className="mt-1 text-xl font-semibold">{detail.targetUrl || detail.id}</h2>
             </div>
             <button className="btn btn-ghost" type="button" onClick={() => void copyDetail()}>
@@ -284,7 +284,7 @@ export function ScanLogs() {
               />
             ))}
             <details className="result-log">
-              <summary>Open log & details</summary>
+              <summary>Open log & technical details</summary>
               <pre className="mt-3 max-h-[480px] overflow-auto whitespace-pre-wrap break-all text-xs leading-5 text-[#d5deea]">
                 {JSON.stringify(detail.result ?? detail, null, 2)}
               </pre>
@@ -312,7 +312,7 @@ function LogRow({
       <td className="py-3 pr-4 text-[#b7c2d4]">{formatTime(entry.createdAt)}</td>
       <td className="py-3 pr-4">
         <p className="break-all font-medium">{entry.targetUrl || "Unknown URL"}</p>
-        <p className="text-xs text-[#29d4e8]">{entry.hostname || "No domain"}</p>
+        <p className="text-xs text-[#22D3EE]">{entry.hostname || "No domain"}</p>
         {entry.userEmail ? <p className="text-xs text-[#b7c2d4]">{entry.userEmail}</p> : null}
       </td>
       <td className="py-3 pr-4">
@@ -352,7 +352,7 @@ function ScoreBadge({ entry }: { entry: ScanLogEntry }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="card p-4">
-      <p className="text-xs uppercase tracking-[0.14em] text-[#f58220]">{label}</p>
+      <p className="text-xs uppercase tracking-[0.14em] text-[#22D3EE]">{label}</p>
       <p className="mt-2 text-2xl font-semibold">{value}</p>
     </div>
   );

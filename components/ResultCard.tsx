@@ -26,41 +26,41 @@ export function ResultCard({
   const tier = tierFromScore(value);
 
   return (
-    <article className="result-card">
+    <article className={`result-card result-card-${tier.toLowerCase()}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          {eyebrow ? <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9aa8bb]">{eyebrow}</p> : null}
-          <h4 className="text-lg font-semibold tracking-tight text-white">{title}</h4>
+          {eyebrow ? <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#22D3EE]">{eyebrow}</p> : null}
+          <h4 className="text-lg font-semibold tracking-tight text-[#F8FAFC]">{title}</h4>
         </div>
         <VerdictBadge tier={tier} score={value} />
       </div>
 
-      <dl className="mt-4 space-y-3 text-sm leading-6 text-[#d5deea]">
+      <dl className="mt-4 space-y-3 text-sm leading-6 text-[#CBD5E1]">
         <div>
-          <dt className="font-semibold text-white">What we tested</dt>
+          <dt className="font-semibold text-[#F8FAFC]">What we tested</dt>
           <dd>{tested}</dd>
         </div>
         <div>
-          <dt className="font-semibold text-white">What we expect & Why it matters</dt>
+          <dt className="font-semibold text-[#F8FAFC]">What we expect & Why it matters</dt>
           <dd>
-            <span className="text-[#9aa8bb]">Expect: </span>
+            <span className="text-[#94A3B8]">What we expect: </span>
             {expected}
           </dd>
           <dd className="mt-1">
-            <span className="text-[#9aa8bb]">Why it matters: </span>
+            <span className="text-[#94A3B8]">Why it matters: </span>
             {why}
           </dd>
         </div>
         <div>
-          <dt className="font-semibold text-white">What we found</dt>
+          <dt className="font-semibold text-[#F8FAFC]">What we found</dt>
           <dd>{found}</dd>
         </div>
       </dl>
 
       {details ? (
         <details className="result-log mt-4">
-          <summary>Open log & details</summary>
-          <div className="mt-3 text-sm leading-6 text-[#d5deea]">{details}</div>
+          <summary>Open log & technical details</summary>
+          <div className="mt-3 text-sm leading-6 text-[#CBD5E1]">{details}</div>
         </details>
       ) : null}
     </article>

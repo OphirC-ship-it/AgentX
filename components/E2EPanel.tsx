@@ -47,7 +47,7 @@ export function E2EPanel({ scanId, url }: { scanId: string; url: string }) {
   const score = run ? scoreFromE2E(run.steps, run.verdict) : 0;
 
   return (
-    <section className="card p-6">
+    <section className="card report-accent p-6">
       <h2 className="text-xl font-semibold">E2E agent flow tester</h2>
       <p className="mt-2 text-sm leading-6 text-[#b7c2d4]">
         Runs a live multi-step visit against this URL. Headless Chromium is used when available; otherwise the Live Session Engine keeps cookies and follows real pages. The tester stops before payment, purchase, or credential entry.
