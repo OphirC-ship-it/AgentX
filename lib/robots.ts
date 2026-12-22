@@ -141,9 +141,7 @@ export function evaluateRobots(
 }
 
 function agentMatches(ruleAgent: string, token: string): boolean {
-  if (ruleAgent === token) return true;
-  if (token.includes(ruleAgent) || ruleAgent.includes(token)) return true;
-  return false;
+  return ruleAgent === token;
 }
 
 export function pathMatches(pattern: string, path: string): boolean {

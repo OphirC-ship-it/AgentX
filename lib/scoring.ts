@@ -1,7 +1,10 @@
 import { AGENTS } from "@/lib/agents";
+import { buildCloudflareReport, cloudflareHighlights, toCloudflareTeaser } from "@/lib/cloudflare";
+import { mergeContentSignals } from "@/lib/content-signal";
 import type {
   AgentReport,
   AgentStatus,
+  CloudflareReport,
   ScanSignals,
   SubScores,
   TeaserScan,
@@ -17,6 +20,7 @@ export function scoreSignals(signals: ScanSignals): {
   subScores: SubScores;
   highlights: string[];
   agents: AgentReport[];
+  cloudflare: CloudflareReport;
 } {
   const subScores: SubScores = {
     access: scoreAccess(signals),
@@ -38,8 +42,9 @@ export function scoreSignals(signals: ScanSignals): {
   }
 
   const agents = AGENTS.map((agent) => buildAgentReport(agent.id, signals));
-  const highlights = buildHighlights(signals, agents, overallScore);
-  return { overallScore, subScores, highlights, agents };
+  const cloudflare = buildCloudflareReport(signals);
+  const highlights = buildHighlights(signals, agents, overallScore, cloudflare);
+  return { overallScore, subScores, highlights, agents, cloudflare };
 }
 
 export function toTeaser(scan: ScanRecord): TeaserScan {
@@ -59,6 +64,7 @@ export function toTeaser(scan: ScanRecord): TeaserScan {
       status: agent.status,
       summary: agent.summary,
     })),
+    cloudflare: scan.cloudflare ? toCloudflareTeaser(scan.cloudflare) : undefined,
     locked: true,
   };
 }
@@ -118,6 +124,7 @@ function scoreDiscovery(signals: ScanSignals): number {
   if (signals.discovery.openApi.present || signals.discovery.swagger.present) score += 20;
   if (signals.html?.openApiHints.length) score += 10;
   if (signals.llms.llmsTxt.present) score += 10;
+  if (signals.discovery.searchForAgents?.present) score += 12;
   return clampScore(score);
 }
 
@@ -126,8 +133,11 @@ function scorePolicy(signals: ScanSignals): number {
   const robotsTag = (signals.http.xRobotsTag || "").toLowerCase();
   if (robotsTag.includes("noindex") || robotsTag.includes("none")) score -= 25;
   if (robotsTag.includes("noai") || robotsTag.includes("noimageai")) score -= 30;
-  const contentSignal = (signals.http.contentSignal || "").toLowerCase();
-  if (contentSignal.includes("ai-train=no") || contentSignal.includes("ai-input=no")) score -= 18;
+  const contentSignal = mergeContentSignals(signals.robots.rawPreview, signals.http.contentSignal);
+  if (contentSignal.aiTrain === "no" || contentSignal.aiInput === "no" || contentSignal.search === "no") score -= 18;
+  if (contentSignal.use === "immediate") score -= 8;
+  if (signals.robots.agents["__usage_ai-training"] && !signals.robots.agents["__usage_ai-training"].allowed) score -= 10;
+  if (signals.cloudflare?.botPreferenceSync.detected) score += 4;
   const delays = Object.values(signals.robots.agents)
     .map((item) => item.crawlDelay)
     .filter((value): value is number => typeof value === "number");
@@ -256,7 +266,12 @@ function buildAgentReport(agentId: string, signals: ScanSignals): AgentReport {
   };
 }
 
-function buildHighlights(signals: ScanSignals, agents: AgentReport[], overallScore: number): string[] {
+function buildHighlights(
+  signals: ScanSignals,
+  agents: AgentReport[],
+  overallScore: number,
+  cloudflare: CloudflareReport,
+): string[] {
   const highlights: string[] = [];
   highlights.push(`Overall agent readiness is ${overallScore}/100.`);
   if (signals.http.challenge) {
@@ -281,5 +296,6 @@ function buildHighlights(signals: ScanSignals, agents: AgentReport[], overallSco
   );
   if (signals.html?.jsShell) highlights.push("The HTML looks like a JavaScript shell with little server-rendered text.");
   else if (signals.html) highlights.push("The homepage includes server-rendered text agents can read.");
-  return highlights.slice(0, 6);
+  highlights.push(...cloudflareHighlights(cloudflare));
+  return highlights.slice(0, 12);
 }

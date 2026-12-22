@@ -76,6 +76,11 @@ a {
   color: var(--bad);
 }
 
+.badge-unknown {
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--muted);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

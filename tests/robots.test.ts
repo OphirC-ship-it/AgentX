@@ -44,6 +44,18 @@ describe("robots.txt parser", () => {
     expect(blocked.allowed).toBe(false);
   });
 
+  it("does not treat Applebot-Extended rules as Applebot rules", () => {
+    const parsed = parseRobots(`
+User-agent: *
+Allow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+`);
+    expect(evaluateRobots(parsed, "Applebot", "/").allowed).toBe(true);
+    expect(evaluateRobots(parsed, "Applebot-Extended", "/").allowed).toBe(false);
+  });
+
   it("matches robots wildcards and end anchors", () => {
     expect(pathMatches("/*.php$", "/index.php")).toBe(true);
     expect(pathMatches("/*.php$", "/index.php?x=1")).toBe(false);

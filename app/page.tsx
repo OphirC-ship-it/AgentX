@@ -1,11 +1,13 @@
 import { ScanForm } from "@/components/ScanForm";
 
 const checks = [
+  "Cloudflare Search, Training, and Agents policies from robots.txt and Content-Signal",
+  "Bot Preference Sync, Turnstile/challenge markers, and /.well-known/search",
+  "Personal Agents from the Cloudflare panel, including Instinct as Coming soon",
   "robots.txt rules for GPTBot, ClaudeBot, PerplexityBot, Google-Extended, Grok/xAI, and more",
   "llms.txt / llms-full.txt presence and structure",
   "HTTP status, X-Robots-Tag, Content-Signal, WAF and CAPTCHA indicators",
   "SSR text density, semantic landmarks, JSON-LD, OpenGraph, and sitemap.xml",
-  "Agent discovery files such as /.well-known/mcp and OpenAPI hints",
 ];
 
 export default function HomePage() {

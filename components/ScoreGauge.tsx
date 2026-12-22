@@ -35,9 +35,13 @@ export function ScoreGauge({ score, label }: { score: number; label?: string }) 
 
 export function StatusBadge({ status }: { status: string }) {
   const klass =
-    status === "Works" || status === "Passed" || status === "achievable"
+    status === "Works" ||
+    status === "Passed" ||
+    status === "achievable" ||
+    status === "Allowed" ||
+    status === "Cloudflare detected"
       ? "badge-works"
-      : status === "Partial"
+      : status === "Partial" || status === "Unknown" || status === "Coming soon" || status === "Cloudflare not detected"
         ? "badge-partial"
         : "badge-blocked";
   return <span className={`badge ${klass}`}>{status}</span>;

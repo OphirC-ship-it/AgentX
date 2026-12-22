@@ -39,6 +39,7 @@ export function ScanForm() {
           subScores: data.subScores,
           highlights: data.highlights,
           agents: data.agents,
+          cloudflare: data.cloudflare,
           locked: true,
         },
       });

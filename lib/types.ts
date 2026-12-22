@@ -1,5 +1,9 @@
 export type AgentStatus = "Works" | "Partial" | "Blocked";
 
+export type PolicyVerdict = "Allowed" | "Blocked" | "Disallowed in robots.txt" | "Partial" | "Unknown";
+
+export type PersonalAgentStatus = PolicyVerdict | "Coming soon";
+
 export type SubScores = {
   access: number;
   readability: number;
@@ -85,12 +89,22 @@ export type LlmsSignals = {
   };
 };
 
+export type SearchForAgentsSignals = {
+  present: boolean;
+  ready: boolean;
+  advertised: boolean;
+  status: number | null;
+  contentType: string | null;
+  note: string;
+};
+
 export type DiscoverySignals = {
   mcp: WellKnownHit;
   aiPlugin: WellKnownHit;
   agentJson: WellKnownHit;
   openApi: WellKnownHit;
   swagger: WellKnownHit;
+  searchForAgents: SearchForAgentsSignals;
   sitemap: {
     present: boolean;
     status: number | null;
@@ -115,6 +129,71 @@ export type RobotsSignals = {
   agents: Record<string, RobotsDecision>;
 };
 
+export type ContentSignalPrefs = {
+  search: "yes" | "no" | null;
+  aiInput: "yes" | "no" | null;
+  aiTrain: "yes" | "no" | null;
+  use: "immediate" | "reference" | "full" | null;
+  raw: string | null;
+  source: "robots" | "header" | "both" | null;
+};
+
+export type CloudflareSignals = {
+  detected: boolean;
+  evidence: string[];
+  cfRay: string | null;
+  cfMitigated: string | null;
+  server: string | null;
+  turnstileOrChallenge: boolean;
+  botPreferenceSync: {
+    detected: boolean;
+    managedBlock: boolean;
+    contentSignalsPolicy: boolean;
+    evidence: string[];
+  };
+  contentSignal: ContentSignalPrefs;
+  usageAiTraining: RobotsDecision | null;
+  searchForAgents: SearchForAgentsSignals;
+};
+
+export type CloudflareCategoryAgent = {
+  name: string;
+  userAgent: string;
+  vendor: string;
+  status: PolicyVerdict;
+  robots: RobotsDecision | null;
+};
+
+export type CloudflareCategoryReport = {
+  id: "search" | "training" | "agents";
+  name: string;
+  description: string;
+  policy: PolicyVerdict;
+  meaning: string;
+  evidence: string[];
+  agents: CloudflareCategoryAgent[];
+};
+
+export type PersonalAgentReport = {
+  id: string;
+  name: string;
+  vendor: string;
+  status: PersonalAgentStatus;
+  comingSoon: boolean;
+  evidence: string[];
+  note: string;
+};
+
+export type CloudflareReport = {
+  detected: boolean;
+  botPreferenceSync: boolean;
+  contentSignal: ContentSignalPrefs;
+  searchForAgents: SearchForAgentsSignals;
+  categories: CloudflareCategoryReport[];
+  personalAgents: PersonalAgentReport[];
+  honestyNote: string;
+};
+
 export type ScanSignals = {
   url: string;
   http: HttpSignals;
@@ -122,6 +201,7 @@ export type ScanSignals = {
   robots: RobotsSignals;
   llms: LlmsSignals;
   discovery: DiscoverySignals;
+  cloudflare?: CloudflareSignals;
   errors: string[];
 };
 
@@ -136,6 +216,7 @@ export type ScanRecord = {
   subScores: SubScores;
   highlights: string[];
   agents: AgentReport[];
+  cloudflare?: CloudflareReport;
   signals: ScanSignals | null;
   requesterIp: string | null;
 };
@@ -158,6 +239,7 @@ export type TeaserScan = {
   subScores: SubScores;
   highlights: string[];
   agents: TeaserAgent[];
+  cloudflare?: CloudflareReport;
   locked: true;
 };
 

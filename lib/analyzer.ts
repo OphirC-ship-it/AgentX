@@ -1,4 +1,6 @@
 import { AGENTS } from "@/lib/agents";
+import { classifySearchForAgents, detectSearchAdvertisement, observeCloudflare } from "@/lib/cloudflare";
+import { allPolicyUserAgents } from "@/lib/cloudflare-policies";
 import { analyzeHtml, analyzeLlmsTxt, detectChallenge, looksLikeJson, looksLikeOpenApi } from "@/lib/html";
 import { evaluateRobots, parseRobots } from "@/lib/robots";
 import { headerValue, safeFetch, safeFetchOptional } from "@/lib/safe-fetch";
@@ -12,6 +14,7 @@ import type {
   RobotsSignals,
   ScanRecord,
   ScanSignals,
+  SearchForAgentsSignals,
   WellKnownHit,
 } from "@/lib/types";
 
@@ -52,6 +55,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       agentRes,
       openApiRes,
       swaggerRes,
+      searchRes,
     ] = await Promise.all([
       safeFetchOptional(`${origin}/robots.txt`, { timeoutMs: 5000, maxBytes: 500_000, accept: "text/plain,*/*" }),
       safeFetchOptional(`${origin}/llms.txt`, { timeoutMs: 5000, maxBytes: 200_000, accept: "text/plain,text/markdown,*/*" }),
@@ -62,6 +66,11 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       safeFetchOptional(`${origin}/.well-known/agent.json`, { timeoutMs: 4000, maxBytes: 100_000 }),
       safeFetchOptional(`${origin}/openapi.json`, { timeoutMs: 4000, maxBytes: 200_000 }),
       safeFetchOptional(`${origin}/swagger.json`, { timeoutMs: 4000, maxBytes: 200_000 }),
+      safeFetchOptional(`${origin}/.well-known/search?q=${encodeURIComponent("site overview")}`, {
+        timeoutMs: 5000,
+        maxBytes: 80_000,
+        accept: "text/markdown,text/plain,*/*",
+      }),
     ]);
 
     const challengeReasons = detectChallenge(homepage.status, homepage.headers, homepage.body);
@@ -69,6 +78,13 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
     const html = homepage.body && looksLikeHtml(homepage) ? analyzeHtml(homepage.body) : null;
     const robots = toRobotsSignals(robotsRes);
     const llms = toLlmsSignals(llmsRes, llmsFullRes);
+    const advertisedSearch = detectSearchAdvertisement(homepage.body);
+    const searchForAgents = classifySearchForAgents({
+      status: searchRes?.status ?? null,
+      contentType: searchRes?.headers["content-type"] ?? null,
+      body: searchRes?.body ?? "",
+      advertised: advertisedSearch,
+    });
     const discovery = toDiscoverySignals({
       mcpRes,
       pluginRes,
@@ -78,6 +94,19 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       sitemapRes,
       robots,
       html,
+      searchForAgents,
+    });
+    const robotsText =
+      robotsRes && robotsRes.status >= 200 && robotsRes.status < 300 ? robotsRes.body : null;
+    const cloudflare = observeCloudflare({
+      headers: homepage.headers,
+      server: http.server,
+      body: homepage.body,
+      challengeReasons,
+      contentSignalHeader: http.contentSignal,
+      robotsText,
+      robotsDecisions: robots.agents,
+      search: searchForAgents,
     });
 
     const signals: ScanSignals = {
@@ -87,6 +116,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       robots,
       llms,
       discovery,
+      cloudflare,
       errors: [],
     };
     const scored = scoreSignals(signals);
@@ -102,6 +132,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       subScores: scored.subScores,
       highlights: scored.highlights,
       agents: scored.agents,
+      cloudflare: scored.cloudflare,
       signals,
       requesterIp,
     };
@@ -130,6 +161,7 @@ function errorScan(
     subScores: { access: 0, readability: 0, metadata: 0, discovery: 0, policy: 0 },
     highlights: [ssrf ? "The URL was rejected by the SSRF guard." : message],
     agents: [],
+    cloudflare: undefined,
     signals: null,
     requesterIp,
   };
@@ -190,8 +222,16 @@ function toRobotsSignals(
   const present = Boolean(robotsRes && robotsRes.status >= 200 && robotsRes.status < 300 && robotsRes.body.trim());
   const parsed = present && robotsRes ? parseRobots(robotsRes.body) : { groups: [], sitemaps: [] };
   const agents: RobotsSignals["agents"] = {};
+  const userAgents = new Set<string>([
+    ...AGENTS.flatMap((agent) => agent.userAgents),
+    ...allPolicyUserAgents(),
+    "__usage_ai-training",
+  ]);
+  for (const userAgent of userAgents) {
+    agents[userAgent] = evaluateRobots(parsed, userAgent, "/");
+  }
   for (const agent of AGENTS) {
-    const decisions = agent.userAgents.map((ua) => evaluateRobots(parsed, ua, "/"));
+    const decisions = agent.userAgents.map((ua) => agents[ua] ?? evaluateRobots(parsed, ua, "/"));
     const blocked = decisions.find((item) => !item.allowed);
     agents[agent.userAgents[0]] = blocked ?? decisions[0];
   }
@@ -199,7 +239,7 @@ function toRobotsSignals(
     present,
     status: robotsRes?.status ?? null,
     sitemaps: parsed.sitemaps,
-    rawPreview: present && robotsRes ? robotsRes.body.slice(0, 1200) : null,
+    rawPreview: present && robotsRes ? robotsRes.body.slice(0, 4000) : null,
     agents,
   };
 }
@@ -236,6 +276,7 @@ function toDiscoverySignals(input: {
   sitemapRes: Awaited<ReturnType<typeof safeFetchOptional>>;
   robots: RobotsSignals;
   html: HtmlSignals | null;
+  searchForAgents: SearchForAgentsSignals;
 }): DiscoverySignals {
   const sitemapFromRobots = input.robots.sitemaps[0] ?? null;
   const sitemapPresent = Boolean(
@@ -248,6 +289,7 @@ function toDiscoverySignals(input: {
     agentJson: wellKnown(input.agentRes, true),
     openApi: openApiHit(input.openApiRes),
     swagger: openApiHit(input.swaggerRes),
+    searchForAgents: input.searchForAgents,
     sitemap: {
       present: sitemapPresent,
       status: input.sitemapRes?.status ?? null,

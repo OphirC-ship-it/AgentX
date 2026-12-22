@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
+import { CloudflarePolicyReport } from "@/components/CloudflareReport";
 import { E2EPanel } from "@/components/E2EPanel";
 import { ScoreGauge, StatusBadge } from "@/components/ScoreGauge";
 import { cacheFullScan, readCachedScan } from "@/lib/scan-cache";
@@ -111,6 +112,8 @@ export function ScanView({ id }: { id: string }) {
             </div>
           </section>
 
+          {scan.cloudflare ? <CloudflarePolicyReport report={scan.cloudflare} locked={locked} /> : null}
+
           <section className="card p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-xl font-semibold">Main AI agents</h2>
@@ -188,10 +191,13 @@ function FullReport({
             <p>Final URL: {signals.http.finalUrl}</p>
             <p>HTTP status: {signals.http.status}</p>
             <p>X-Robots-Tag: {signals.http.xRobotsTag || "none"}</p>
-            <p>Content-Signal: {signals.http.contentSignal || "none"}</p>
+            <p>Content-Signal: {signals.http.contentSignal || signals.cloudflare?.contentSignal.raw || "none"}</p>
             <p>robots.txt: {signals.robots.present ? "present" : "missing"}</p>
             <p>llms.txt: {signals.llms.llmsTxt.present ? "present" : "missing"}</p>
             <p>sitemap: {signals.discovery.sitemap.present ? "present" : "missing"}</p>
+            <p>/.well-known/search: {signals.discovery.searchForAgents?.present ? "present" : "missing"}</p>
+            <p>Cloudflare edge: {signals.cloudflare?.detected ? "detected" : "not detected"}</p>
+            <p>Bot Preference Sync: {signals.cloudflare?.botPreferenceSync.detected ? "managed block detected" : "not detected"}</p>
             <p>JS shell: {signals.html?.jsShell ? "yes" : "no"}</p>
           </div>
         ) : null}
