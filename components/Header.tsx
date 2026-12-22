@@ -28,6 +28,10 @@ export function Header() {
           </span>
         </Link>
         <nav className="flex shrink-0 items-center gap-2 text-sm sm:gap-3">
+          <Link href="/logs" className="whitespace-nowrap text-[#b7c2d4] hover:text-white">
+            <span className="sm:hidden">Logs</span>
+            <span className="hidden sm:inline">Scan Logs</span>
+          </Link>
           <Link href="/admin" className="whitespace-nowrap text-[#b7c2d4] hover:text-white">
             Admin
           </Link>

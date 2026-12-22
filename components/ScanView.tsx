@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { CloudflarePolicyReport } from "@/components/CloudflareReport";
 import { E2EPanel } from "@/components/E2EPanel";
 import { ScoreGauge, StatusBadge } from "@/components/ScoreGauge";
-import { cacheFullScan, readCachedScan } from "@/lib/scan-cache";
+import { cacheFullScan, cacheScan, readCachedScan } from "@/lib/scan-cache";
+import { readLocalScanLog } from "@/lib/scan-log-client";
 import type { AgentReport, ScanRecord, SubScores, TeaserScan } from "@/lib/types";
 
 type ScanPayload = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
@@ -22,7 +23,33 @@ export function ScanView({ id }: { id: string }) {
 
     async function loadScan() {
       const cached = readCachedScan(id);
-      const token = cached?.scanToken;
+      const logged = readLocalScanLog(id);
+      const token = cached?.scanToken || logged?.scanToken || undefined;
+      if (!cached && logged?.scanToken) {
+        cacheScan({
+          id,
+          scanToken: logged.scanToken,
+          teaser: {
+            id,
+            url: logged.targetUrl,
+            createdAt: logged.createdAt,
+            latencyMs: logged.durationMs,
+            status: logged.status === "error" ? "error" : "ok",
+            error: logged.errorMessage,
+            overallScore: logged.score ?? 0,
+            subScores: logged.result?.subScores ?? { access: 0, readability: 0, metadata: 0, discovery: 0, policy: 0 },
+            highlights: logged.result?.highlights ?? [],
+            agents: (logged.result?.agents ?? []).map((agent) => ({
+              id: agent.id,
+              name: agent.name,
+              status: agent.status,
+              summary: agent.summary,
+            })),
+            cloudflare: logged.result?.cloudflare,
+            locked: true,
+          },
+        });
+      }
       let response = await fetch(`/api/scan/${id}`);
       if (!response.ok && token) {
         response = await fetch(`/api/scan/${id}`, {

@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { getScanLog } from "@/lib/scan-log-store";
 import { openScan } from "@/lib/scan-token";
 import { toTeaser } from "@/lib/scoring";
 import { getScan } from "@/lib/store";
@@ -9,6 +10,10 @@ export async function resolveScan(id: string, scanToken?: string | null): Promis
   if (fromStore) return fromStore;
   const fromToken = openScan(scanToken);
   if (fromToken?.id === id) return fromToken;
+  const logged = await getScanLog(id);
+  if (logged?.result?.id === id) return logged.result;
+  const fromLoggedToken = openScan(logged?.scanToken);
+  if (fromLoggedToken?.id === id) return fromLoggedToken;
   return null;
 }
 

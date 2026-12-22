@@ -3,6 +3,8 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cacheScan } from "@/lib/scan-cache";
+import { buildScanLogEntry, type ScanLogEntry } from "@/lib/scan-log";
+import { saveLocalScanLog } from "@/lib/scan-log-client";
 import type { TeaserScan } from "@/lib/types";
 
 export function ScanForm() {
@@ -21,8 +23,24 @@ export function ScanForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
       });
-      const data = (await response.json()) as TeaserScan & { id?: string; error?: string; scanToken?: string };
+      const data = (await response.json()) as TeaserScan & {
+        id?: string;
+        error?: string;
+        scanToken?: string;
+        log?: ScanLogEntry;
+      };
+      if (data.log) saveLocalScanLog(data.log);
       if (!response.ok || !data.id || !data.scanToken) {
+        if (!data.log) {
+          saveLocalScanLog(
+            buildScanLogEntry({
+              targetUrl: url,
+              status: "error",
+              errorMessage: data.error || "Scan failed.",
+              durationMs: 0,
+            }),
+          );
+        }
         throw new Error(data.error || "Scan failed.");
       }
       cacheScan({

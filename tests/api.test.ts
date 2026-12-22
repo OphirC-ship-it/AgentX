@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetRateLimitForTests } from "@/lib/rate-limit";
+import { resetScanLogsForTests } from "@/lib/scan-log-store";
 import { resetStoreForTests, saveScan } from "@/lib/store";
 import type { ScanRecord } from "@/lib/types";
 
@@ -71,6 +72,7 @@ describe("API endpoints", () => {
   beforeEach(async () => {
     resetRateLimitForTests();
     await resetStoreForTests();
+    await resetScanLogsForTests();
     vi.mocked(auth).mockResolvedValue(null as never);
   });
 
@@ -156,6 +158,7 @@ describe("API endpoints", () => {
     );
     const payload = (await created.json()) as { id: string; scanToken: string };
     await resetStoreForTests();
+    await resetScanLogsForTests();
 
     const missing = await getScan(new Request("http://localhost/api/scan/scan-test-1"), {
       params: Promise.resolve({ id: "scan-test-1" }),
