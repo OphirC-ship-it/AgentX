@@ -11,6 +11,7 @@ import { formatScanError } from "@/lib/scan-error";
 import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import { apexWwwHostname, buildScanDiagnostics } from "@/lib/deep-diagnostics";
 import { auditTlsPool } from "@/lib/tls-diagnostics";
+import { emulateBrowsingJourney } from "@/lib/agent-browser";
 import type {
   DiscoverySignals,
   HtmlSignals,
@@ -59,6 +60,10 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       status: homepage.status,
       challenge: baselineChallenge.length > 0,
     });
+    const journeyPromise = emulateBrowsingJourney({
+      startUrl: homepage.finalUrl || url.toString(),
+      homepage,
+    }).catch(() => null);
 
     const [
       robotsRes,
@@ -72,6 +77,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       swaggerRes,
       searchRes,
       rawProbes,
+      journey,
     ] = await Promise.all([
       safeFetchOptional(`${origin}/robots.txt`, { timeoutMs: 5000, maxBytes: 500_000, accept: "text/plain,*/*" }),
       safeFetchOptional(`${origin}/llms.txt`, { timeoutMs: 5000, maxBytes: 200_000, accept: "text/plain,text/markdown,*/*" }),
@@ -88,6 +94,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
         accept: "text/markdown,text/plain,*/*",
       }),
       probePromise,
+      journeyPromise,
     ]);
 
     const challengeReasons = baselineChallenge;
@@ -162,6 +169,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       agents: scored.agents,
       cloudflare: scored.cloudflare,
       actionability: html?.actionability ?? null,
+      journey,
       signals,
       requesterIp,
     };
@@ -227,6 +235,7 @@ function errorScan(
     agents: [],
     cloudflare: undefined,
     actionability: null,
+    journey: null,
     signals: null,
     requesterIp,
   };

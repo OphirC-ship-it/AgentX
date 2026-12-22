@@ -1,10 +1,23 @@
 import { jsPDF } from "jspdf";
+import { buildAgentMatrix, hostnameOf } from "@/lib/audit-report";
+import {
+  buildBottomLine,
+  buildDoDont,
+  buildItTickets,
+  journeyHeadline,
+} from "@/lib/executive-report";
 import type { ScanRecord } from "@/lib/types";
 
 export type PdfBrandAssets = {
   logoDataUrl?: string | null;
   campfireDataUrl?: string | null;
 };
+
+const CYAN: [number, number, number] = [41, 212, 232];
+const ORANGE: [number, number, number] = [245, 130, 32];
+const INK: [number, number, number] = [17, 24, 39];
+const MUTED: [number, number, number] = [71, 85, 105];
+const WHITE: [number, number, number] = [247, 251, 255];
 
 export function pdfFileName(url: string, createdAt: string): string {
   const host = hostnameOf(url).replace(/[^a-z0-9.-]+/gi, "-") || "site";
@@ -16,48 +29,66 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 40;
+  const margin = 36;
+  const contentWidth = pageWidth - margin * 2;
+  const bottom = buildBottomLine(scan);
+  const decision = buildDoDont(scan);
+  const tickets = buildItTickets(scan);
   let y = 0;
 
-  const paintHeader = () => {
+  const paintCover = () => {
     doc.setFillColor(0, 0, 0);
-    doc.rect(0, 0, pageWidth, 92, "F");
-    doc.setFillColor(41, 212, 232);
-    doc.rect(0, 92, pageWidth, 4, "F");
+    doc.rect(0, 0, pageWidth, 168, "F");
+    doc.setFillColor(...CYAN);
+    doc.rect(0, 168, pageWidth, 5, "F");
     if (assets.logoDataUrl) {
       try {
-        doc.addImage(assets.logoDataUrl, "PNG", margin, 18, 118, 28);
+        doc.addImage(assets.logoDataUrl, "PNG", margin, 18, 124, 30);
       } catch {
-        // Keep the text header if the logo cannot be embedded.
+        // Optional logo.
       }
     }
     if (assets.campfireDataUrl) {
       try {
-        doc.addImage(assets.campfireDataUrl, "PNG", pageWidth - margin - 54, 16, 54, 44);
+        doc.addImage(assets.campfireDataUrl, "PNG", pageWidth - margin - 56, 16, 56, 44);
       } catch {
-        // Decorative image is optional.
+        // Optional art.
       }
     }
-    doc.setTextColor(245, 130, 32);
+    doc.setTextColor(...ORANGE);
     doc.setFontSize(9);
-    doc.text("McCann Digital  ·  The Agent & The Caveman", margin, 62);
-    doc.setTextColor(247, 251, 255);
-    doc.setFontSize(16);
-    doc.text("AgentX Readiness Audit", margin, 80);
-    y = 118;
+    doc.text("McCann Digital  ·  The Agent & The Caveman", margin, 64);
+    doc.setTextColor(...WHITE);
+    doc.setFontSize(20);
+    doc.text("Executive Agent Readiness Audit", margin, 90);
+    doc.setFontSize(12);
+    doc.text(hostnameOf(scan.url), margin, 110);
+    doc.setTextColor(183, 194, 212);
+    doc.setFontSize(9);
+    doc.text(`Score ${scan.overallScore}/100   ·   ${scan.createdAt.slice(0, 10)}`, margin, 128);
+    y = 192;
+  };
+
+  const paintHeader = () => {
+    doc.setFillColor(0, 0, 0);
+    doc.rect(0, 0, pageWidth, 48, "F");
+    doc.setFillColor(...CYAN);
+    doc.rect(0, 48, pageWidth, 3, "F");
+    doc.setTextColor(...WHITE);
+    doc.setFontSize(11);
+    doc.text("AgentX Executive Audit", margin, 28);
+    y = 68;
   };
 
   const ensure = (needed: number) => {
-    if (y + needed < pageHeight - 48) return;
+    if (y + needed < pageHeight - 46) return;
     doc.addPage();
     paintHeader();
   };
 
-  const write = (text: string, size = 10, color: [number, number, number] = [30, 36, 48], gap = 8) => {
-    doc.setFontSize(size);
-    doc.setTextColor(...color);
+  const write = (text: string, size = 10, color: [number, number, number] = INK, gap = 6) => {
     const lineHeight = Math.ceil(size * 1.35);
-    const lines = doc.splitTextToSize(text, pageWidth - margin * 2) as string[];
+    const lines = doc.splitTextToSize(text, contentWidth) as string[];
     for (const line of lines) {
       ensure(lineHeight + 2);
       doc.setFontSize(size);
@@ -68,60 +99,66 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
     y += gap;
   };
 
+  const heading = (title: string) => {
+    ensure(26);
+    doc.setTextColor(...INK);
+    doc.setFontSize(13);
+    doc.text(title, margin, y);
+    y += 16;
+  };
+
+  paintCover();
+  heading("Bottom line");
+  write("What's working", 11, [5, 122, 85], 4);
+  bottom.working.forEach((item) => write(`• ${item}`, 10, INK, 3));
+  write("What's blocking business", 11, [190, 70, 40], 4);
+  bottom.blocking.forEach((item) => write(`• ${item}`, 10, INK, 3));
+  write(`Top priority for IT: ${bottom.topPriority}`, 11, ORANGE, 4);
+  write(bottom.topPriorityDetail, 10, MUTED, 10);
+
+  heading("Do vs don't");
+  write("What to fix", 11, [5, 122, 85], 4);
+  decision.fix.forEach((item) => write(`• ${item}`, 10, INK, 3));
+  write("What not to waste time on", 11, ORANGE, 4);
+  decision.leave.forEach((item) => write(`• ${item}`, 10, INK, 3));
+
+  heading("Agent journey summary");
+  write(journeyHeadline(scan.journey), 9, MUTED, 10);
+
+  doc.addPage();
   paintHeader();
-  write(scan.url, 12, [15, 23, 42], 8);
-  write(`Scanned ${new Date(scan.createdAt).toLocaleString()}  ·  ${scan.latencyMs} ms`, 9, [80, 90, 110], 12);
-  write(`Overall score: ${scan.overallScore}/100`, 14, [8, 47, 73], 8);
-  write(
-    `Access ${scan.subScores.access}  ·  Readability ${scan.subScores.readability}  ·  Metadata ${scan.subScores.metadata}  ·  Policy ${scan.subScores.policy}`,
-    10,
-    [51, 65, 85],
-    14,
-  );
-
-  write("Executive summary", 13, [15, 23, 42], 8);
-  for (const item of scan.highlights.slice(0, 6)) write(`• ${item}`, 10, [30, 36, 48], 6);
-
-  const diagnostics = scan.diagnostics;
-  write("Deep Technical & Root-Cause Analysis", 13, [15, 23, 42], 8);
-  if (!diagnostics) {
-    write("No deep diagnostics were recorded for this scan.", 10);
-  } else {
-    if (diagnostics.tlsPool) {
-      write(
-        diagnostics.tlsPool.diagnosis?.impactSummary ||
-          diagnostics.healthySummary ||
-          `TLS pool: ${diagnostics.tlsPool.healthyIps}/${diagnostics.tlsPool.totalIps} healthy.`,
-        10,
-        [30, 36, 48],
-        8,
-      );
-      write("IP  ·  Status  ·  Certificate CN  ·  SANs  ·  Detail", 9, [71, 85, 105], 6);
-      for (const row of diagnostics.tlsPool.results) {
-        write(
-          `${row.ip}  ·  ${row.status === "ok" ? "Healthy" : "Broken"}  ·  ${row.subjectCN || "n/a"}  ·  ${row.sanList.join(", ") || "n/a"}  ·  ${row.errorDetail || "Certificate matches host"}`,
-          8,
-          [30, 36, 48],
-          5,
-        );
-      }
-    } else {
-      write(diagnostics.healthySummary || "TLS pool audit was not applicable for this URL.", 10);
-    }
-
-    for (const issue of diagnostics.deepDiagnostics) {
-      write(issue.headline, 11, [15, 23, 42], 6);
-      write(`What we tested: ${issue.whatWeTested}`, 9, [51, 65, 85], 4);
-      write(`What failed & why: ${issue.whatFailedAndWhy}`, 9, [51, 65, 85], 4);
-      write(`Why you might not see it in a browser: ${issue.whyBrowserLooksFine}`, 9, [51, 65, 85], 4);
-      write(`Exact fix: ${issue.exactFix}`, 9, [51, 65, 85], 4);
-      if (issue.verificationCommand) write(`Verify: ${issue.verificationCommand}`, 8, [14, 116, 144], 8);
-    }
+  heading("Prioritized IT action plan");
+  for (const ticket of tickets.slice(0, 10)) {
+    write(`${ticket.bucket}  ·  ${ticket.owner}  ·  ${ticket.effort}`, 9, ORANGE, 2);
+    write(ticket.title, 11, INK, 3);
+    write(`Business impact: ${ticket.businessImpact}`, 9, MUTED, 3);
+    ticket.whatToDo.forEach((step, index) => write(`${index + 1}. ${step}`, 9, INK, 2));
+    y += 4;
   }
 
-  write("Agent access", 13, [15, 23, 42], 8);
-  for (const agent of scan.agents) {
-    write(`${agent.name} (${agent.vendor}) — ${agent.status}. ${agent.summary}`, 9, [30, 36, 48], 5);
+  heading("Technical evidence appendix");
+  if (scan.diagnostics?.tlsPool) {
+    write(
+      scan.diagnostics.tlsPool.diagnosis?.impactSummary ||
+        scan.diagnostics.healthySummary ||
+        `TLS pool ${scan.diagnostics.tlsPool.healthyIps}/${scan.diagnostics.tlsPool.totalIps} healthy.`,
+      9,
+      INK,
+      6,
+    );
+    for (const row of scan.diagnostics.tlsPool.results) {
+      write(`${row.ip}  ·  ${row.status}  ·  ${row.subjectCN || "n/a"}  ·  ${row.errorDetail || "Certificate matches host"}`, 8, MUTED, 2);
+    }
+  }
+  for (const row of buildAgentMatrix(scan)) {
+    write(`${row.name}  ·  ${row.role}  ·  ${row.declaredPolicy}  ·  ${row.observedProbe}  ·  ${row.nature}`, 8, MUTED, 2);
+  }
+  if (scan.signals?.robots.rawPreview) {
+    write("robots.txt snippet", 10, INK, 4);
+    write(scan.signals.robots.rawPreview.slice(0, 700), 8, MUTED, 6);
+  }
+  if (scan.diagnostics?.tlsPool?.diagnosis?.verificationCommand) {
+    write(`Verify: ${scan.diagnostics.tlsPool.diagnosis.verificationCommand}`, 8, MUTED, 6);
   }
 
   const pages = doc.getNumberOfPages();
@@ -132,7 +169,7 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
     doc.setTextColor(183, 194, 212);
     doc.setFontSize(8);
     doc.text("Generated by AgentX  ·  Powered by McCann Digital", margin, pageHeight - 14);
-    doc.text(`Page ${page} of ${pages}`, pageWidth - margin - 60, pageHeight - 14);
+    doc.text(`Page ${page} of ${pages}`, pageWidth - margin - 58, pageHeight - 14);
   }
 
   return new Uint8Array(doc.output("arraybuffer"));
@@ -141,12 +178,4 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
 export function pdfLooksValid(bytes: Uint8Array): boolean {
   const header = String.fromCharCode(...bytes.slice(0, 5));
   return header === "%PDF-" && bytes.byteLength > 200;
-}
-
-function hostnameOf(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "site";
-  }
 }

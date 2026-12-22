@@ -87,7 +87,9 @@ describe("branded PDF report", () => {
     expect(pdfLooksValid(bytes)).toBe(true);
     expect(pdfFileName(scan.url, scan.createdAt)).toBe("agentx-audit-555.co.il-2026-12-22.pdf");
     const text = Buffer.from(bytes).toString("latin1");
+    expect(text.startsWith("%PDF-")).toBe(true);
     expect(text).toContain("%PDF-");
+    expect(bytes.byteLength).toBeGreaterThan(500);
     expect(text.length).toBeGreaterThan(500);
   });
 });

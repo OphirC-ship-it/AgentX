@@ -61,6 +61,8 @@ export function ScanForm() {
           highlights: data.highlights,
           agents: data.agents,
           cloudflare: data.cloudflare,
+          actionability: data.actionability ?? null,
+          journey: data.journey ?? null,
           locked: true,
         },
       });

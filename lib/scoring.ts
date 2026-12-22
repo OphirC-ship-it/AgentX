@@ -81,6 +81,7 @@ export function toTeaser(scan: ScanRecord): TeaserScan {
     })),
     cloudflare: scan.cloudflare ? toCloudflareTeaser(scan.cloudflare) : undefined,
     actionability: scan.actionability ?? scan.signals?.html?.actionability ?? null,
+    journey: scan.journey ?? null,
     locked: true,
   };
 }

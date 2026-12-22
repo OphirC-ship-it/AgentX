@@ -31,6 +31,7 @@ export type SafeFetchResult = {
   bytes: number;
   redirected: boolean;
   latencyMs: number;
+  setCookies: string[];
 };
 
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -52,6 +53,7 @@ export async function safeFetch(
   let current = await assertSafeUrl(input);
   const original = current.toString();
   let redirected = false;
+  const setCookies: string[] = [];
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const remaining = timeoutMs - (Date.now() - started);
@@ -67,6 +69,7 @@ export async function safeFetch(
       headers: options.headers,
       truncate: options.truncate,
     });
+    setCookies.push(...response.setCookies);
 
     if (isRedirectStatus(response.status)) {
       const location = response.headers.location;
@@ -91,6 +94,7 @@ export async function safeFetch(
       bytes: response.bytes,
       redirected,
       latencyMs: Date.now() - started,
+      setCookies,
     };
   }
 
@@ -122,6 +126,7 @@ type RawResponse = {
   headers: Record<string, string>;
   body: string;
   bytes: number;
+  setCookies: string[];
 };
 
 export function isFailoverError(error: unknown): boolean {
@@ -216,6 +221,7 @@ async function requestAddress(url: URL, address: string, options: RequestOnceOpt
               headers: flattenHeaders(headers),
               body: body.toString("utf8"),
               bytes: body.length,
+              setCookies: extractSetCookies(headers),
             });
           } catch (error) {
             reject(error);
@@ -264,6 +270,12 @@ function flattenHeaders(headers: http.IncomingHttpHeaders): Record<string, strin
     else if (Array.isArray(value)) out[key.toLowerCase()] = value.join(", ");
   }
   return out;
+}
+
+function extractSetCookies(headers: http.IncomingHttpHeaders): string[] {
+  const value = headers["set-cookie"];
+  if (!value) return [];
+  return Array.isArray(value) ? value : [value];
 }
 
 function decodeBody(raw: Buffer, encoding: string | string[] | undefined): Buffer {

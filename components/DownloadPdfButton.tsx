@@ -4,7 +4,7 @@ import { useState } from "react";
 import { buildAuditPdf, pdfFileName } from "@/lib/pdf-report";
 import type { ScanRecord } from "@/lib/types";
 
-export function DownloadPdfButton({ scan }: { scan: ScanRecord }) {
+export function DownloadPdfButton({ scan, label = "Download PDF Report" }: { scan: ScanRecord; label?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +36,7 @@ export function DownloadPdfButton({ scan }: { scan: ScanRecord }) {
   return (
     <div>
       <button className="btn btn-primary" type="button" disabled={pending} onClick={() => void download()}>
-        {pending ? "Preparing PDF…" : "Download PDF Report"}
+        {pending ? "Preparing PDF…" : label}
       </button>
       {error ? <p className="mt-2 text-sm text-[#fb7185]">{error}</p> : null}
     </div>

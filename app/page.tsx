@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { MissionBox } from "@/components/MissionBox";
 import { ScanForm } from "@/components/ScanForm";
 
 const checks = [
@@ -43,6 +44,10 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <div className="mt-10">
+        <MissionBox allowUrlEdit />
+      </div>
 
       <aside className="card mt-10 p-6">
         <h2 className="text-lg font-semibold">What the first scan checks</h2>

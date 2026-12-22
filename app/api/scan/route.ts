@@ -8,7 +8,7 @@ import { toTeaser } from "@/lib/scoring";
 import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import { saveScan } from "@/lib/store";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 async function recordScanLog(entry: ScanLogEntry): Promise<ScanLogEntry> {
   try {

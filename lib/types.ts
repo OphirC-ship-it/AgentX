@@ -311,6 +311,87 @@ export type DiagnosticsPreview = {
   }>;
 };
 
+export type JourneyProgress = "ok" | "friction" | "blocked";
+
+export type JourneyForm = {
+  action: string | null;
+  method: string;
+  fields: string[];
+  labeledFields: number;
+};
+
+export type JourneyStep = {
+  index: number;
+  label: string;
+  url: string;
+  path: string;
+  status: number;
+  latencyMs: number;
+  title: string | null;
+  textLength: number;
+  jsShell: boolean;
+  challenge: boolean;
+  challengeReasons: string[];
+  loginWall: boolean;
+  buttons: string[];
+  ctas: string[];
+  forms: JourneyForm[];
+  progression: JourneyProgress;
+  summary: string;
+  agentCanProgress: boolean;
+};
+
+export type AgentJourney = {
+  steps: JourneyStep[];
+  summary: string;
+  navigableCount: number;
+  totalSteps: number;
+};
+
+export type MissionIntent =
+  | "ecommerce"
+  | "lead"
+  | "pricing"
+  | "booking"
+  | "search"
+  | "login"
+  | "custom";
+
+export type MissionPlanStep = {
+  index: number;
+  goal: string;
+  keywords: string[];
+  successSignals: string[];
+};
+
+export type MissionPlan = {
+  prompt: string;
+  language: "he" | "en" | "mixed";
+  intent: MissionIntent;
+  steps: MissionPlanStep[];
+  planner: "deterministic" | "llm";
+};
+
+export type MissionStepStatus = "succeeded" | "friction" | "blocked";
+
+export type MissionStepResult = {
+  index: number;
+  goal: string;
+  pageVisited: string | null;
+  found: string;
+  status: MissionStepStatus;
+  itFix: string | null;
+};
+
+export type MissionVerdict = "Mission Accomplished" | "Partial — Needs IT Fix" | "Blocked";
+
+export type MissionResult = {
+  plan: MissionPlan;
+  verdict: MissionVerdict;
+  steps: MissionStepResult[];
+  summary: string;
+};
+
 export type ScanRecord = {
   id: string;
   url: string;
@@ -320,6 +401,7 @@ export type ScanRecord = {
   error: string | null;
   errorDetails?: ScanErrorDetails | null;
   diagnostics?: ScanDiagnostics | null;
+  journey?: AgentJourney | null;
   overallScore: number;
   subScores: SubScores;
   highlights: string[];
@@ -355,6 +437,7 @@ export type TeaserScan = {
   agents: TeaserAgent[];
   cloudflare?: CloudflareReport;
   actionability?: ActionabilitySignals | null;
+  journey?: AgentJourney | null;
   locked: true;
 };
 
