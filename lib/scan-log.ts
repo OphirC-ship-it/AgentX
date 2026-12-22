@@ -36,6 +36,7 @@ export type ScanLogEntry = {
   personalAgents: ScanLogPersonalAgents;
   result: ScanRecord | null;
   scanToken: string | null;
+  userEmail: string | null;
 };
 
 export type ScanLogQuery = {
@@ -116,6 +117,7 @@ export function buildScanLogEntry(input: {
   durationMs: number;
   result?: ScanRecord | null;
   scanToken?: string | null;
+  userEmail?: string | null;
 }): ScanLogEntry {
   const result = input.result ?? null;
   const summary = summarizeCloudflare(result?.cloudflare);
@@ -136,10 +138,16 @@ export function buildScanLogEntry(input: {
     personalAgents: summary.personalAgents,
     result,
     scanToken: input.scanToken ?? null,
+    userEmail: input.userEmail ?? null,
   };
 }
 
-export function scanLogFromRecord(scan: ScanRecord, scanToken: string | null, durationMs = scan.latencyMs): ScanLogEntry {
+export function scanLogFromRecord(
+  scan: ScanRecord,
+  scanToken: string | null,
+  durationMs = scan.latencyMs,
+  userEmail: string | null = null,
+): ScanLogEntry {
   return buildScanLogEntry({
     id: scan.id,
     createdAt: scan.createdAt,
@@ -149,6 +157,7 @@ export function scanLogFromRecord(scan: ScanRecord, scanToken: string | null, du
     durationMs,
     result: scan,
     scanToken,
+    userEmail,
   });
 }
 
@@ -160,7 +169,11 @@ export function filterScanLogs(entries: ScanLogEntry[], query: ScanLogQuery): Sc
     .filter((entry) => {
       if (status && entry.status !== status) return false;
       if (!q) return true;
-      return entry.targetUrl.toLowerCase().includes(q) || entry.hostname.toLowerCase().includes(q);
+      return (
+        entry.targetUrl.toLowerCase().includes(q) ||
+        entry.hostname.toLowerCase().includes(q) ||
+        (entry.userEmail || "").toLowerCase().includes(q)
+      );
     })
     .slice(0, limit)
     .map((entry) => (query.includeResult ? entry : stripResult(entry)));
@@ -191,6 +204,7 @@ export function mergeScanLogs(...groups: ScanLogEntry[][]): ScanLogEntry[] {
         result: entry.result ?? current.result,
         scanToken: entry.scanToken ?? current.scanToken,
         errorMessage: entry.errorMessage ?? current.errorMessage,
+        userEmail: entry.userEmail ?? current.userEmail ?? null,
       });
     }
   }
@@ -218,6 +232,7 @@ export function scanLogsToCsv(entries: ScanLogEntry[]): string {
     "Gemini Tasks",
     "Muse",
     "Instinct",
+    "userEmail",
   ];
   const rows = entries.map((entry) =>
     [
@@ -240,6 +255,7 @@ export function scanLogsToCsv(entries: ScanLogEntry[]): string {
       entry.personalAgents["Gemini Tasks"] ?? "",
       entry.personalAgents.Muse ?? "",
       entry.personalAgents.Instinct ?? "",
+      entry.userEmail ?? "",
     ]
       .map(csvCell)
       .join(","),

@@ -78,6 +78,60 @@ export async function getScanLog(id: string): Promise<ScanLogEntry | null> {
   return logs.find((entry) => entry.id === id) ?? null;
 }
 
+export async function attachScanLogUser(id: string, userEmail: string): Promise<void> {
+  if (!id || !userEmail) return;
+  await withLock(async () => {
+    const logs = await listScanLogsUnlocked();
+    const current = logs.find((entry) => entry.id === id);
+    if (!current || current.userEmail === userEmail) return;
+    const updated = { ...current, userEmail };
+    const next = mergeScanLogs([updated], logs.filter((entry) => entry.id !== id)).slice(0, SCAN_LOG_LIMIT);
+    memory = next;
+    const mode = scanLogStorageMode();
+    try {
+      if (mode === "blob") {
+        await writeBlobLogs(next);
+        return;
+      }
+      if (mode === "upstash") {
+        await upstash(["DEL", REDIS_KEY]);
+        for (const entry of [...next].reverse()) {
+          await upstash(["LPUSH", REDIS_KEY, JSON.stringify(entry)]);
+        }
+        await upstash(["LTRIM", REDIS_KEY, "0", String(SCAN_LOG_LIMIT - 1)]);
+        return;
+      }
+      await writeFileLogs(next);
+    } catch {
+      await writeFileLogs(next).catch(() => undefined);
+    }
+  });
+}
+
+async function listScanLogsUnlocked(): Promise<ScanLogEntry[]> {
+  const mode = scanLogStorageMode();
+  let remote: ScanLogEntry[] = [];
+  try {
+    if (mode === "blob") remote = await readBlobLogs();
+    else if (mode === "upstash") remote = await readUpstashLogs();
+    else remote = await readFileLogs();
+  } catch {
+    remote = await readFileLogs().catch(() => []);
+  }
+  return mergeScanLogs(remote, await readFileLogs().catch(() => []), memory).slice(0, SCAN_LOG_LIMIT);
+}
+
+async function writeFileLogs(entries: ScanLogEntry[]): Promise<void> {
+  const file = scanLogPath();
+  await mkdir(/* turbopackIgnore: true */ path.dirname(file), { recursive: true });
+  const chronological = [...entries].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  await writeFile(
+    /* turbopackIgnore: true */ file,
+    chronological.length ? `${chronological.map((item) => JSON.stringify(item)).join("\n")}\n` : "",
+    "utf8",
+  );
+}
+
 export async function resetScanLogsForTests(): Promise<void> {
   memory = [];
   const file = scanLogPath();

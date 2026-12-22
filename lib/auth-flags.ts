@@ -11,8 +11,9 @@ export function googleConfigured(): boolean {
 }
 
 export function demoAuthEnabled(): boolean {
-  if (process.env.DEMO_AUTH === "true") return true;
-  if (process.env.DEMO_AUTH === "false") return false;
+  const flag = process.env.ENABLE_DEMO_AUTH ?? process.env.DEMO_AUTH;
+  if (flag === "true") return true;
+  if (flag === "false") return false;
   return !googleConfigured();
 }
 

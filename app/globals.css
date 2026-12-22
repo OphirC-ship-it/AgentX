@@ -46,6 +46,11 @@ a {
   color: inherit;
 }
 
+a.google-signin,
+button.google-signin {
+  color: #1f1f1f;
+}
+
 .card {
   background: linear-gradient(180deg, rgba(14, 18, 24, 0.96), rgba(9, 11, 15, 0.96));
   border: 1px solid var(--line-cyan);

@@ -221,6 +221,7 @@ export function ScanLogs() {
                 <p className="text-xs text-[#b7c2d4]">{formatTime(entry.createdAt)}</p>
                 <p className="mt-2 break-all font-semibold">{entry.targetUrl || "Unknown URL"}</p>
                 <p className="text-xs text-[#29d4e8]">{entry.hostname || "No domain"}</p>
+                {entry.userEmail ? <p className="mt-1 text-xs text-[#b7c2d4]">{entry.userEmail}</p> : null}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <ScoreBadge entry={entry} />
                   {entry.status === "completed" ? <span className="badge badge-works">Completed</span> : null}
@@ -282,6 +283,7 @@ function LogRow({
       <td className="py-3 pr-4">
         <p className="break-all font-medium">{entry.targetUrl || "Unknown URL"}</p>
         <p className="text-xs text-[#29d4e8]">{entry.hostname || "No domain"}</p>
+        {entry.userEmail ? <p className="text-xs text-[#b7c2d4]">{entry.userEmail}</p> : null}
       </td>
       <td className="py-3 pr-4">
         <ScoreBadge entry={entry} />

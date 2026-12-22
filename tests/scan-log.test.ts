@@ -11,12 +11,9 @@ import {
   resetScanLogsForTests,
   scanLogStorageMode,
 } from "@/lib/scan-log-store";
+import { createSessionToken, SESSION_COOKIE } from "@/lib/session-cookie";
 import { resetStoreForTests } from "@/lib/store";
 import type { ScanRecord } from "@/lib/types";
-
-vi.mock("@/auth", () => ({
-  auth: vi.fn(async () => null),
-}));
 
 vi.mock("@/lib/analyzer", () => ({
   analyzeUrl: vi.fn(async (url: string) => fakeScan(url)),
@@ -216,6 +213,30 @@ describe("scan log API", () => {
     const detailBody = (await detail.json()) as { log: { result: { url: string }; scanToken: string } };
     expect(detailBody.log.result.url).toBe("https://example.com");
     expect(detailBody.log.scanToken).toMatch(/^v1\./);
+  });
+
+  it("links the signed-in user email to the scan log", async () => {
+    const token = createSessionToken({
+      email: "ada@example.com",
+      name: "Ada Lovelace",
+      picture: null,
+      sub: "google-sub-1",
+    });
+    const created = await postScan(
+      new Request("http://localhost/api/scan", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `${SESSION_COOKIE}=${token}`,
+        },
+        body: JSON.stringify({ url: "https://example.com" }),
+      }),
+    );
+    expect(created.status).toBe(200);
+    const body = (await created.json()) as { log: { userEmail: string | null } };
+    expect(body.log.userEmail).toBe("ada@example.com");
+    const stored = await getScanLog("scan-log-1");
+    expect(stored?.userEmail).toBe("ada@example.com");
   });
 
   it("reopens a logged scan after the scan store is cleared", async () => {

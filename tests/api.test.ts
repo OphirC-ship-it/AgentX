@@ -4,10 +4,6 @@ import { resetScanLogsForTests } from "@/lib/scan-log-store";
 import { resetStoreForTests, saveScan } from "@/lib/store";
 import type { ScanRecord } from "@/lib/types";
 
-vi.mock("@/auth", () => ({
-  auth: vi.fn(async () => null),
-}));
-
 vi.mock("@/lib/analyzer", () => ({
   analyzeUrl: vi.fn(async (url: string) => fakeScan(url)),
 }));
@@ -31,11 +27,21 @@ vi.mock("@/lib/e2e", () => ({
   })),
 }));
 
-import { auth } from "@/auth";
 import { GET as getAdmin } from "@/app/api/admin/overview/route";
+import { createSessionToken, SESSION_COOKIE } from "@/lib/session-cookie";
 import { POST as postE2E } from "@/app/api/e2e/route";
 import { GET as getScan, POST as postScanToken } from "@/app/api/scan/[id]/route";
 import { POST as postScan } from "@/app/api/scan/route";
+
+function sessionHeaders(): HeadersInit {
+  const token = createSessionToken({
+    email: "demo@agentx.local",
+    name: "Demo User",
+    picture: null,
+    sub: "demo-user",
+  });
+  return { cookie: `${SESSION_COOKIE}=${token}` };
+}
 
 function fakeScan(url: string): ScanRecord {
   return {
@@ -73,7 +79,6 @@ describe("API endpoints", () => {
     resetRateLimitForTests();
     await resetStoreForTests();
     await resetScanLogsForTests();
-    vi.mocked(auth).mockResolvedValue(null as never);
   });
 
   it("rejects a missing URL and SSRF targets", async () => {
@@ -132,15 +137,10 @@ describe("API endpoints", () => {
     );
     expect(e2e.status).toBe(401);
 
-    const admin = await getAdmin();
+    const admin = await getAdmin(new Request("http://localhost/api/admin/overview"));
     expect(admin.status).toBe(401);
 
-    vi.mocked(auth).mockResolvedValue({
-      user: { id: "demo-user", email: "demo@agentx.local", name: "Demo User" },
-      expires: new Date(Date.now() + 60_000).toISOString(),
-    } as never);
-
-    const full = await getScan(new Request("http://localhost/api/scan/scan-test-1"), {
+    const full = await getScan(new Request("http://localhost/api/scan/scan-test-1", { headers: sessionHeaders() }), {
       params: Promise.resolve({ id: "scan-test-1" }),
     });
     const fullBody = (await full.json()) as { locked: boolean; agents: Array<{ recommendations: string[] }> };
@@ -178,15 +178,10 @@ describe("API endpoints", () => {
     expect(teaser.locked).toBe(true);
     expect(teaser.overallScore).toBe(81);
 
-    vi.mocked(auth).mockResolvedValue({
-      user: { id: "demo-user", email: "demo@agentx.local", name: "Demo User" },
-      expires: new Date(Date.now() + 60_000).toISOString(),
-    } as never);
-
     const unlocked = await postScanToken(
       new Request("http://localhost/api/scan/scan-test-1", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...sessionHeaders() },
         body: JSON.stringify({ scanToken: payload.scanToken }),
       }),
       { params: Promise.resolve({ id: "scan-test-1" }) },
@@ -197,15 +192,10 @@ describe("API endpoints", () => {
   });
 
   it("runs E2E from the client URL when the scan is missing from the store", async () => {
-    vi.mocked(auth).mockResolvedValue({
-      user: { id: "demo-user", email: "demo@agentx.local", name: "Demo User" },
-      expires: new Date(Date.now() + 60_000).toISOString(),
-    } as never);
-
     const response = await postE2E(
       new Request("http://localhost/api/e2e", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...sessionHeaders() },
         body: JSON.stringify({
           scanId: "missing-scan",
           url: "https://example.com",

@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
+import { useAuth } from "@/components/AuthProvider";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { useEffect, useState } from "react";
 import { CloudflarePolicyReport } from "@/components/CloudflareReport";
 import { E2EPanel } from "@/components/E2EPanel";
@@ -14,7 +15,7 @@ import type { AgentReport, ScanRecord, SubScores, TeaserScan } from "@/lib/types
 type ScanPayload = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
 
 export function ScanView({ id }: { id: string }) {
-  const { status } = useSession();
+  const { status, googleOAuthConfigured, demoAuthEnabled } = useAuth();
   const [scan, setScan] = useState<ScanPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -204,9 +205,14 @@ export function ScanView({ id }: { id: string }) {
                 Sign in with Google to see exact robots.txt rules, WAF evidence, JavaScript-shell findings,
                 fix recommendations, and the E2E agent flow tester.
               </p>
-              <Link href={`/sign-in?callbackUrl=/scan/${scan.id}`} className="btn btn-primary mt-5">
-                Sign in to unlock
-              </Link>
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <GoogleSignInButton returnTo={`/scan/${scan.id}`} configured={googleOAuthConfigured} />
+                {demoAuthEnabled ? (
+                  <Link href={`/sign-in?returnTo=/scan/${scan.id}`} className="btn btn-ghost">
+                    Demo Sign-In
+                  </Link>
+                ) : null}
+              </div>
             </section>
           ) : (
             <>

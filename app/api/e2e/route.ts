@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { getSessionFromRequest } from "@/lib/session";
 import { runE2EFlow } from "@/lib/e2e";
 import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import { consumeQuota, getScan, saveE2E } from "@/lib/store";
@@ -9,8 +9,8 @@ export const maxDuration = 60;
 const FLOWS = new Set<FlowId>(["ecommerce", "pricing", "search", "custom"]);
 
 export async function POST(request: Request) {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const session = getSessionFromRequest(request);
+  if (!session?.sub) {
     return Response.json({ error: "Sign in to run an E2E agent flow." }, { status: 401 });
   }
 
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   }
 
   const quotaLimit = Number(process.env.E2E_QUOTA_PER_HOUR || 5);
-  const quota = await consumeQuota(session.user.id, quotaLimit, 60 * 60 * 1000);
+  const quota = await consumeQuota(session.sub, quotaLimit, 60 * 60 * 1000);
   if (!quota.allowed) {
     return Response.json(
       { error: "E2E quota exceeded for this hour.", remaining: 0, resetAt: quota.resetAt },
@@ -52,8 +52,8 @@ export async function POST(request: Request) {
       url,
       flowId,
       goal: body.goal ?? null,
-      userId: session.user.id,
-      userEmail: session.user.email ?? null,
+      userId: session.sub,
+      userEmail: session.email ?? null,
       scanId: body.scanId ?? null,
     });
     try {

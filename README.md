@@ -7,7 +7,7 @@ AgentX is the AI Agent Readiness & Compatibility Checker. It scans a public webs
 - Free URL scan with an overall Agent Readiness Score (0–100) and sub-scores
 - High-level compatibility indications for GPTBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Google-Extended, Grok/xAI, and headless browser agents
 - Google Sign-In gate for the full per-agent report and E2E flow tester
-- Local/preview **Demo Sign-In** when Google OAuth is not configured
+- Local/preview **Demo Sign-In** when Google OAuth is not configured, or when `ENABLE_DEMO_AUTH=true`
 - Basic `/admin` overview of scans, E2E runs, latency, and quota usage
 
 ## Setup
@@ -21,16 +21,33 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-If `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are empty, Demo Sign-In is enabled automatically.
+If `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are empty, Demo Sign-In is enabled automatically and the Google button stays visible but disabled.
 
 ## Google OAuth
 
-1. Create an OAuth client in Google Cloud Console.
-2. Add authorized redirect URI: `http://localhost:3000/api/auth/callback/google`
-3. Put the client ID and secret in `.env.local` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-4. Restart the dev server.
+AgentX uses the OAuth 2.0 Authorization Code flow with a CSRF `state` cookie and PKCE.
 
-Auth.js also accepts `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`.
+1. Create a Web application OAuth client in Google Cloud Console.
+2. Add the authorized JavaScript origin and redirect URI for each environment:
+   - Production origin: `https://agentx-alpha-ruddy.vercel.app`
+   - Production redirect URI: `https://agentx-alpha-ruddy.vercel.app/api/auth/google/callback`
+   - Local origin: `http://localhost:3000`
+   - Local redirect URI: `http://localhost:3000/api/auth/google/callback`
+3. Set these environment variables:
+   - `GOOGLE_CLIENT_ID`
+   - `GOOGLE_CLIENT_SECRET`
+   - `AUTH_SECRET`
+   - optional `NEXT_PUBLIC_APP_URL`
+   - optional `ADMIN_EMAILS`
+   - optional `ENABLE_DEMO_AUTH=true`
+4. Restart the dev server, or redeploy on Vercel.
+
+Start URL: `/api/auth/google?returnTo=/scan/<id>`
+Callback URL: `/api/auth/google/callback`
+Session check: `GET /api/auth/me`
+Sign out: `POST /api/auth/logout`
+
+The redirect URI is built from `NEXT_PUBLIC_APP_URL` when set. Otherwise AgentX uses `x-forwarded-proto` and `x-forwarded-host`, so the same deployment works on the Vercel URL, a custom domain, and localhost.
 
 ## Tests and production build
 
@@ -43,8 +60,10 @@ npm run build
 
 1. Import the repo into Vercel.
 2. Set `AUTH_SECRET`.
-3. Set Google OAuth credentials for production, and add `https://<your-domain>/api/auth/callback/google` as a redirect URI.
-4. Deploy.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. In Google Cloud Console, add authorized JavaScript origin `https://agentx-alpha-ruddy.vercel.app` and redirect URI `https://agentx-alpha-ruddy.vercel.app/api/auth/google/callback`.
+5. Optionally set `NEXT_PUBLIC_APP_URL=https://agentx-alpha-ruddy.vercel.app` and `ADMIN_EMAILS`.
+6. Deploy.
 
 Notes:
 

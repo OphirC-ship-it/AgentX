@@ -1,12 +1,12 @@
-import { auth } from "@/auth";
 import { isAdminEmail } from "@/lib/auth-flags";
+import { getSession } from "@/lib/session";
 import { listE2E, listQuotas, listScans } from "@/lib/store";
 import { redirect } from "next/navigation";
 
 export default async function AdminPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/sign-in?callbackUrl=/admin");
-  if (!isAdminEmail(session.user.email)) {
+  const session = await getSession();
+  if (!session) redirect("/sign-in?returnTo=/admin");
+  if (!isAdminEmail(session.email)) {
     return (
       <main className="mx-auto w-full max-w-6xl px-5 py-10">
         <p className="text-[#fb7185]">Admin access is restricted.</p>

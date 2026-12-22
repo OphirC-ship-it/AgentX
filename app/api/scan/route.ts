@@ -3,6 +3,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { buildScanLogEntry, scanLogFromRecord, type ScanLogEntry } from "@/lib/scan-log";
 import { appendScanLog } from "@/lib/scan-log-store";
 import { sealScan } from "@/lib/scan-token";
+import { getSessionFromRequest } from "@/lib/session";
 import { toTeaser } from "@/lib/scoring";
 import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import { saveScan } from "@/lib/store";
@@ -20,6 +21,7 @@ async function recordScanLog(entry: ScanLogEntry): Promise<ScanLogEntry> {
 
 export async function POST(request: Request) {
   const started = Date.now();
+  const userEmail = getSessionFromRequest(request)?.email ?? null;
   const ip = clientIp(request);
   const limit = Number(process.env.SCAN_RATE_LIMIT_PER_MIN || 10);
   const limited = rateLimit(`scan:${ip}`, limit, 60_000);
@@ -34,6 +36,7 @@ export async function POST(request: Request) {
         status: "error",
         errorMessage: "JSON body with a url field is required.",
         durationMs: Date.now() - started,
+        userEmail,
       }),
     );
     return Response.json({ error: log.errorMessage, log }, { status: 400 });
@@ -48,6 +51,7 @@ export async function POST(request: Request) {
         status: "error",
         errorMessage: "Scan rate limit exceeded. Try again shortly.",
         durationMs: Date.now() - started,
+        userEmail,
       }),
     );
     return Response.json(
@@ -63,6 +67,7 @@ export async function POST(request: Request) {
         status: "error",
         errorMessage: "A public website URL is required.",
         durationMs: Date.now() - started,
+        userEmail,
       }),
     );
     return Response.json({ error: log.errorMessage, log }, { status: 400 });
@@ -78,6 +83,7 @@ export async function POST(request: Request) {
         status: "error",
         errorMessage: message,
         durationMs: Date.now() - started,
+        userEmail,
       }),
     );
     return Response.json({ error: message, log }, { status: 400 });
@@ -85,7 +91,7 @@ export async function POST(request: Request) {
 
   const scan = await analyzeUrl(body.url, ip);
   if (scan.status === "error" && scan.error && /not allowed|blocked|Only http|credentials|ports|Numeric|resolved/i.test(scan.error)) {
-    const log = await recordScanLog(scanLogFromRecord(scan, null, Date.now() - started));
+    const log = await recordScanLog(scanLogFromRecord(scan, null, Date.now() - started, userEmail));
     return Response.json({ error: scan.error, log }, { status: 400 });
   }
 
@@ -96,7 +102,7 @@ export async function POST(request: Request) {
   }
 
   const scanToken = sealScan(scan);
-  const log = await recordScanLog(scanLogFromRecord(scan, scanToken, Date.now() - started));
+  const log = await recordScanLog(scanLogFromRecord(scan, scanToken, Date.now() - started, userEmail));
 
   return Response.json({
     ...toTeaser(scan),

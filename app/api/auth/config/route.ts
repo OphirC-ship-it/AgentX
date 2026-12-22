@@ -4,5 +4,6 @@ export async function GET() {
   return Response.json({
     google: googleConfigured(),
     demo: demoAuthEnabled(),
+    googleOAuthConfigured: googleConfigured(),
   });
 }

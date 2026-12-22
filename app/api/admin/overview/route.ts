@@ -1,13 +1,13 @@
-import { auth } from "@/auth";
 import { isAdminEmail } from "@/lib/auth-flags";
+import { getSessionFromRequest } from "@/lib/session";
 import { listE2E, listQuotas, listScans } from "@/lib/store";
 
-export async function GET() {
-  const session = await auth();
-  if (!session?.user) {
+export async function GET(request: Request) {
+  const session = getSessionFromRequest(request);
+  if (!session) {
     return Response.json({ error: "Sign in to view the admin overview." }, { status: 401 });
   }
-  if (!isAdminEmail(session.user.email)) {
+  if (!isAdminEmail(session.email)) {
     return Response.json({ error: "Admin access is restricted." }, { status: 403 });
   }
 

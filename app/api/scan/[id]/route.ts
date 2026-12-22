@@ -7,7 +7,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!scan) {
     return Response.json({ error: "Scan not found." }, { status: 404 });
   }
-  return Response.json(await scanPayload(scan));
+  return Response.json(await scanPayload(scan, request));
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -22,5 +22,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!scan) {
     return Response.json({ error: "Scan not found." }, { status: 404 });
   }
-  return Response.json(await scanPayload(scan));
+  return Response.json(await scanPayload(scan, request));
 }
