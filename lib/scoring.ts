@@ -82,6 +82,8 @@ export function toTeaser(scan: ScanRecord): TeaserScan {
     cloudflare: scan.cloudflare ? toCloudflareTeaser(scan.cloudflare) : undefined,
     actionability: scan.actionability ?? scan.signals?.html?.actionability ?? null,
     journey: scan.journey ?? null,
+    reliabilitySummary: scan.reliability?.executiveSummary ?? scan.signals?.reliability?.executiveSummary ?? null,
+    markdownOrMcpDetected: Boolean(scan.reliability?.markdownOrMcpDetected ?? scan.signals?.reliability?.markdownOrMcpDetected),
     locked: true,
   };
 }
@@ -99,8 +101,11 @@ function scoreAccess(signals: ScanSignals): number {
     if (declared === "Blocked") score -= 8;
     if (probe && (probe.observedHttp.status !== 200 || probe.observedHttp.challenge || probe.observedHttp.blocked)) {
       score -= 8;
+    } else if (probe?.parityVerdict === "degraded_partial") {
+      score -= 4;
     }
   }
+  if (signals.reliability?.repeatIssueDetected) score -= 8;
   return clampScore(score);
 }
 
@@ -290,6 +295,18 @@ function buildAgentReport(agentId: string, signals: ScanSignals): AgentReport {
       status = "Partial";
       fails.push(`Live User-Agent probe did not receive a clean HTTP 200 for ${agent.name}.`);
     }
+    if (probe?.parityVerdict === "soft_blocked") {
+      if (status !== "Blocked") status = "Partial";
+      fails.push(probe.similarityPct != null
+        ? `Soft block or cloaking detected (${probe.similarityPct}% content parity vs. the human browser).`
+        : "Soft block or cloaking detected versus the human browser.");
+      recommendations.push("Serve the same public page to reputable AI assistants that regular visitors receive.");
+    } else if (probe?.parityVerdict === "degraded_partial") {
+      if (status === "Works") status = "Partial";
+      fails.push("The assistant received a thinner or different page than a regular browser.");
+    } else if (probe?.parityVerdict === "identical" && probe.similarityPct != null) {
+      works.push(`Content parity with the human browser is ${probe.similarityPct}%.`);
+    }
   }
   if (enforcementGap) {
     fails.push(
@@ -371,6 +388,15 @@ function buildHighlights(
   const gaps = agents.filter((agent) => agent.enforcementGap).map((agent) => agent.name);
   if (gaps.length) {
     highlights.push(`Declarative-only blocks detected for ${gaps.join(", ")}: robots.txt says blocked, live probe returned HTTP 200.`);
+  }
+  if (signals.reliability?.softBlockDetected) {
+    highlights.push("AI assistants received a different or blocked page than a regular browser.");
+  }
+  if (signals.reliability?.repeatIssueDetected) {
+    highlights.push("Repeat visits did not stay consistent for the browser or assistant probe.");
+  }
+  if (signals.reliability?.markdownOrMcpDetected) {
+    highlights.push("AI-ready Markdown or MCP surfaces were detected.");
   }
   if (signals.html?.jsShell) highlights.push("The HTML looks like a JavaScript shell with little server-rendered text.");
   else if (signals.html) highlights.push("The homepage includes server-rendered text agents can read.");

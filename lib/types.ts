@@ -10,6 +10,100 @@ export type ObservedHttp = {
   matchesBaseline: boolean;
 };
 
+export type ParityVerdict = "identical" | "markdown_native" | "degraded_partial" | "soft_blocked" | "hard_blocked";
+
+export type RepeatabilityVerdict = "consistent" | "cookie_gated" | "rate_limited_second_hit" | "inconsistent_drift";
+
+export type ProbeFingerprint = {
+  status: number;
+  finalUrl: string;
+  redirected: boolean;
+  contentType: string | null;
+  textLength: number;
+  title: string | null;
+  headings: string[];
+  bytes: number;
+  latencyMs: number;
+  setCookie: boolean;
+  textSample: string;
+};
+
+export type ProbeEdgeSignals = {
+  cfRay: string | null;
+  cfMitigated: string | null;
+  server: string | null;
+  challenge: boolean;
+  challengeReasons: string[];
+  wafVendor: string | null;
+};
+
+export type DifferentialProbe = {
+  id: string;
+  name: string;
+  role: "browser" | "training" | "search" | "user" | "markdown";
+  userAgent: string;
+  declaredPolicy: DeclaredPolicy;
+  robotsTxt: string | null;
+  contentSignal: string | null;
+  xRobotsTag: string | null;
+  edge: ProbeEdgeSignals;
+  fingerprint: ProbeFingerprint;
+  textRatio: number | null;
+  titleMatch: boolean | null;
+  headingOverlapPct: number | null;
+  similarityPct: number | null;
+  verdict: ParityVerdict;
+  summary: string;
+};
+
+export type RepeatVisitSnapshot = {
+  status: number;
+  finalUrl: string;
+  bytes: number;
+  latencyMs: number;
+  setCookie: boolean;
+  challenge: boolean;
+  textSample: string;
+};
+
+export type RepeatProbeResult = {
+  identity: string;
+  visit1: RepeatVisitSnapshot;
+  visit2: RepeatVisitSnapshot;
+  visit1VsVisit2SimilarityPct: number;
+  latencyDeltaMs: number;
+  verdict: RepeatabilityVerdict;
+  summary: string;
+};
+
+export type AgentDiscovery = {
+  markdownNegotiation: {
+    requested: boolean;
+    contentType: string | null;
+    markdownTokens: string | null;
+    redirectedToMarkdown: boolean;
+    finalUrl: string | null;
+    servedMarkdown: boolean;
+  };
+  markdownAlternates: Array<{ source: string; href: string; present: boolean; status: number | null }>;
+  mcpEndpoints: Array<{ url: string; present: boolean; status: number | null; contentType: string | null; via: string }>;
+  linkHeaders: string[];
+  htmlHints: string[];
+  redirectedToAgentSurface: boolean;
+};
+
+export type ReliabilityReport = {
+  baseline: ProbeFingerprint;
+  probes: DifferentialProbe[];
+  markdownProbe: DifferentialProbe | null;
+  discovery: AgentDiscovery;
+  repeats: RepeatProbeResult[];
+  executiveSummary: string;
+  markdownOrMcpDetected: boolean;
+  softBlockDetected: boolean;
+  repeatIssueDetected: boolean;
+};
+
 export type UaProbeResult = {
   id: string;
   name: string;
@@ -18,6 +112,8 @@ export type UaProbeResult = {
   declaredPolicy: DeclaredPolicy;
   observedHttp: ObservedHttp;
   enforcementGap: boolean;
+  parityVerdict?: ParityVerdict;
+  similarityPct?: number | null;
 };
 
 export type ActionabilitySignals = {
@@ -237,6 +333,7 @@ export type ScanSignals = {
   discovery: DiscoverySignals;
   cloudflare?: CloudflareSignals;
   probes?: Record<string, UaProbeResult>;
+  reliability?: ReliabilityReport | null;
   errors: string[];
 };
 
@@ -409,6 +506,7 @@ export type ScanRecord = {
   cloudflare?: CloudflareReport;
   actionability?: ActionabilitySignals | null;
   signals: ScanSignals | null;
+  reliability?: ReliabilityReport | null;
   requesterIp: string | null;
 };
 
@@ -438,6 +536,8 @@ export type TeaserScan = {
   cloudflare?: CloudflareReport;
   actionability?: ActionabilitySignals | null;
   journey?: AgentJourney | null;
+  reliabilitySummary?: string | null;
+  markdownOrMcpDetected?: boolean;
   locked: true;
 };
 

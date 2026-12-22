@@ -136,6 +136,8 @@ function toTeaserFields(scan: ScanRecord & { locked: false }): TeaserScan {
       summary: agent.summary,
     })),
     cloudflare: scan.cloudflare,
+    reliabilitySummary: scan.reliability?.executiveSummary ?? scan.signals?.reliability?.executiveSummary ?? null,
+    markdownOrMcpDetected: Boolean(scan.reliability?.markdownOrMcpDetected ?? scan.signals?.reliability?.markdownOrMcpDetected),
     locked: true,
   };
 }

@@ -49,6 +49,13 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
   const assistants = useMemo(() => buildAssistantGlance(full), [full]);
   const tickets = useMemo(() => buildItTickets(full), [full]);
   const matrix = useMemo(() => (scan.locked ? [] : buildAgentMatrix(full)), [full, scan.locked]);
+  const reliabilitySummary = scan.locked
+    ? scan.reliabilitySummary
+    : scan.reliability?.executiveSummary ?? scan.signals?.reliability?.executiveSummary ?? null;
+  const markdownOrMcpDetected = scan.locked
+    ? Boolean(scan.markdownOrMcpDetected)
+    : Boolean(scan.reliability?.markdownOrMcpDetected ?? scan.signals?.reliability?.markdownOrMcpDetected);
+  const reliability = scan.locked ? null : scan.reliability ?? scan.signals?.reliability ?? null;
 
   async function copyText(value: string, success: string) {
     try {
@@ -134,6 +141,16 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
               ))}
             </ol>
           </section>
+
+          {reliabilitySummary ? (
+            <section className="glass-panel p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-xl font-semibold tracking-tight">Test Reliability & Consistency</h3>
+                {markdownOrMcpDetected ? <span className="badge badge-good">AI-ready Markdown / MCP detected</span> : null}
+              </div>
+              <p className="mt-3 text-sm leading-6 text-[#d5deea]">{reliabilitySummary}</p>
+            </section>
+          ) : null}
 
           <p className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#b7c2d4]">{safeStrip}</p>
 
@@ -226,6 +243,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
                       ))}
                     </div>
                   </div>
+                  {reliability ? <ReliabilityEvidence reliability={reliability} /> : null}
                   {full.signals?.robots.rawPreview ? (
                     <pre className="overflow-x-auto rounded-xl border border-white/10 bg-black/40 p-3 text-xs leading-5 text-[#d5deea]">
                       {full.signals.robots.rawPreview}
@@ -341,6 +359,115 @@ function JourneyMap({
       ) : null}
     </section>
   );
+}
+
+function ReliabilityEvidence({ reliability }: { reliability: NonNullable<ScanRecord["reliability"]> }) {
+  return (
+    <div className="space-y-6">
+      <div>
+        <h4 className="font-semibold text-white">Differential Probe Matrix</h4>
+        <div className="mt-3 overflow-x-auto">
+          <table className="min-w-full text-left text-xs text-[#d5deea]">
+            <thead className="text-[#9aa8bb]">
+              <tr>
+                <th className="py-2 pr-3">Identity</th>
+                <th className="py-2 pr-3">robots.txt Policy</th>
+                <th className="py-2 pr-3">Cloudflare/Edge Status</th>
+                <th className="py-2 pr-3">Content Parity vs. Browser</th>
+                <th className="py-2 pr-3">Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...reliability.probes, reliability.markdownProbe].filter(Boolean).map((probe) => (
+                <tr key={probe!.id} className="border-t border-white/10 align-top">
+                  <td className="py-2 pr-3 font-semibold text-white">{probe!.name}</td>
+                  <td className="py-2 pr-3">{probe!.declaredPolicy}</td>
+                  <td className="py-2 pr-3">
+                    HTTP {probe!.fingerprint.status}
+                    {probe!.edge.cfRay ? ` · cf-ray ${probe!.edge.cfRay}` : ""}
+                    {probe!.edge.wafVendor ? ` · ${probe!.edge.wafVendor}` : ""}
+                    {probe!.edge.challenge ? " · challenge" : ""}
+                  </td>
+                  <td className="py-2 pr-3">{probe!.similarityPct ?? "n/a"}%</td>
+                  <td className="py-2 pr-3">{verdictLabel(probe!.verdict)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ul className="mt-3 space-y-1 text-xs text-[#b7c2d4]">
+          {reliability.probes
+            .filter((probe) => probe.verdict !== "identical")
+            .map((probe) => (
+              <li key={`${probe.id}-summary`}>{probe.summary}</li>
+            ))}
+        </ul>
+      </div>
+
+      <div>
+        <h4 className="font-semibold text-white">Visit #1 vs. Visit #2 Consistency</h4>
+        <div className="mt-3 space-y-3">
+          {reliability.repeats.map((repeat) => (
+            <article key={repeat.identity} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-[#d5deea]">
+              <p className="font-semibold text-white">
+                {repeat.identity} · {repeat.verdict.replaceAll("_", " ")}
+              </p>
+              <p className="mt-2">
+                Visit 1 HTTP {repeat.visit1.status} in {repeat.visit1.latencyMs} ms · Visit 2 HTTP {repeat.visit2.status} in{" "}
+                {repeat.visit2.latencyMs} ms
+              </p>
+              <p>
+                Cookie gate: {repeat.visit1.setCookie ? "set on visit 1" : "none"} · Similarity {repeat.visit1VsVisit2SimilarityPct}% ·
+                Latency delta {repeat.latencyDeltaMs} ms
+              </p>
+              <p className="mt-1 text-[#b7c2d4]">{repeat.summary}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <h4 className="font-semibold text-white">MCP & Markdown Discovery</h4>
+        <p className="mt-2 text-sm text-[#d5deea]">
+          Markdown negotiation: {reliability.discovery.markdownNegotiation.servedMarkdown ? "served Markdown" : "HTML fallback"}
+          {reliability.discovery.markdownNegotiation.contentType
+            ? ` · ${reliability.discovery.markdownNegotiation.contentType}`
+            : ""}
+          {reliability.discovery.markdownNegotiation.markdownTokens
+            ? ` · x-markdown-tokens ${reliability.discovery.markdownNegotiation.markdownTokens}`
+            : ""}
+        </p>
+        <ul className="mt-3 space-y-1 text-xs text-[#b7c2d4]">
+          {reliability.discovery.markdownAlternates.map((item) => (
+            <li key={`${item.source}-${item.href}`}>
+              {item.source}: {item.href} · {item.present ? "present" : "not found"}
+              {item.status != null ? ` · HTTP ${item.status}` : ""}
+            </li>
+          ))}
+          {reliability.discovery.mcpEndpoints.map((item) => (
+            <li key={`${item.via}-${item.url}`}>
+              {item.via}: {item.url} · {item.present ? "present" : "not found"}
+              {item.status != null ? ` · HTTP ${item.status}` : ""}
+            </li>
+          ))}
+          {reliability.discovery.linkHeaders.map((item) => (
+            <li key={item}>Link: {item}</li>
+          ))}
+          {reliability.discovery.htmlHints.map((item) => (
+            <li key={item}>HTML hint: {item}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function verdictLabel(verdict: string): string {
+  if (verdict === "identical") return "Identical";
+  if (verdict === "markdown_native") return "Markdown Native";
+  if (verdict === "soft_blocked") return "Soft Blocked";
+  if (verdict === "degraded_partial") return "Degraded";
+  return "Blocked";
 }
 
 function CheckPill({ label, yes }: { label: string; yes: boolean }) {

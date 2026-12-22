@@ -118,6 +118,11 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
   heading("Can AI use this site?");
   capabilities.forEach((card) => write(`${card.label}: ${card.status} · ${card.takeaway}`, 11, INK, 4));
   y += 6;
+  if (scan.reliability?.executiveSummary) {
+    heading("Test Reliability & Consistency");
+    write(scan.reliability.executiveSummary, 11, INK, 4);
+    if (scan.reliability.markdownOrMcpDetected) write("AI-ready Markdown / MCP detected", 10, MUTED, 8);
+  }
 
   heading("What to do next");
   actions.forEach((action, index) => write(`${index + 1}. ${action.title}  ·  ${action.impact}`, 10, INK, 3));
@@ -154,6 +159,39 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
   }
   for (const row of buildAgentMatrix(scan)) {
     write(`${row.name}  ·  ${row.role}  ·  ${row.declaredPolicy}  ·  ${row.observedProbe}  ·  ${row.nature}`, 8, MUTED, 2);
+  }
+  if (scan.reliability) {
+    write("Differential probe matrix", 10, INK, 4);
+    for (const probe of [...scan.reliability.probes, scan.reliability.markdownProbe].filter(Boolean)) {
+      write(
+        `${probe!.name}  ·  ${probe!.declaredPolicy}  ·  HTTP ${probe!.fingerprint.status}  ·  ${probe!.similarityPct ?? "n/a"}% parity  ·  ${probe!.verdict}`,
+        8,
+        MUTED,
+        2,
+      );
+    }
+    write("Visit #1 vs. Visit #2 consistency", 10, INK, 4);
+    for (const repeat of scan.reliability.repeats) {
+      write(
+        `${repeat.identity}  ·  ${repeat.visit1.status} → ${repeat.visit2.status}  ·  ${repeat.visit1VsVisit2SimilarityPct}%  ·  cookie ${repeat.visit1.setCookie ? "yes" : "no"}  ·  ${repeat.verdict}`,
+        8,
+        MUTED,
+        2,
+      );
+    }
+    write("MCP and Markdown discovery", 10, INK, 4);
+    write(
+      `Markdown negotiation: ${scan.reliability.discovery.markdownNegotiation.servedMarkdown ? "served Markdown" : "HTML fallback"} · ${scan.reliability.discovery.markdownNegotiation.contentType || "n/a"}`,
+      8,
+      MUTED,
+      2,
+    );
+    for (const item of scan.reliability.discovery.markdownAlternates) {
+      write(`${item.source}  ·  ${item.href}  ·  ${item.present ? "present" : "not found"}`, 8, MUTED, 2);
+    }
+    for (const item of scan.reliability.discovery.mcpEndpoints) {
+      write(`${item.via}  ·  ${item.url}  ·  ${item.present ? "present" : "not found"}`, 8, MUTED, 2);
+    }
   }
   if (scan.signals?.robots.rawPreview) {
     write("robots.txt snippet", 10, INK, 4);

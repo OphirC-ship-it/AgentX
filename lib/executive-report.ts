@@ -359,6 +359,8 @@ export function executiveCopyBlob(scan: ScanRecord, preview?: DiagnosticsPreview
     ...assistants.flatMap((card) => [card.name, card.status]),
     journeyExecutiveSummary(scan.journey),
     ...journey,
+    scan.reliability?.executiveSummary ?? "",
+    scan.reliability?.markdownOrMcpDetected ? "AI-ready Markdown / MCP detected" : "",
   ].join("\n");
 }
 

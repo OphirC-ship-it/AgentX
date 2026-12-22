@@ -3,10 +3,17 @@ import { classifySearchForAgents, detectSearchAdvertisement, observeCloudflare }
 import { allPolicyUserAgents } from "@/lib/cloudflare-policies";
 import { analyzeHtml, analyzeLlmsTxt, detectChallenge, looksLikeJson, looksLikeOpenApi } from "@/lib/html";
 import { evaluateRobots, parseRobots } from "@/lib/robots";
-import { headerValue, safeFetch, safeFetchOptional } from "@/lib/safe-fetch";
+import { headerValue, safeFetchOptional, type SafeFetchResult } from "@/lib/safe-fetch";
 import { scoreSignals } from "@/lib/scoring";
 import { declaredPolicyFor } from "@/lib/declared-policy";
-import { LIVE_UA_PROBES, probeUserAgents, withDeclaredPolicy } from "@/lib/ua-probe";
+import { attachParityToProbes, buildReliabilityReport } from "@/lib/reliability";
+import {
+  LIVE_UA_PROBES,
+  fetchBrowserBaseline,
+  probeMarkdownNegotiation,
+  runLiveUaProbes,
+  withDeclaredPolicy,
+} from "@/lib/ua-probe";
 import { formatScanError } from "@/lib/scan-error";
 import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import { apexWwwHostname, buildScanDiagnostics } from "@/lib/deep-diagnostics";
@@ -49,17 +56,14 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
 
   try {
     const origin = url.origin;
-    const homepage = await safeFetch(url.toString(), {
-      timeoutMs: 8000,
-      maxBytes: 2_000_000,
-      accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-    });
+    const homepage = await fetchBrowserBaseline(url.toString());
 
     const baselineChallenge = detectChallenge(homepage.status, homepage.headers, homepage.body);
-    const probePromise = probeUserAgents(url.toString(), {
+    const probePromise = runLiveUaProbes(url.toString(), {
       status: homepage.status,
       challenge: baselineChallenge.length > 0,
     });
+    const markdownPromise = probeMarkdownNegotiation(url.toString());
     const journeyPromise = emulateBrowsingJourney({
       startUrl: homepage.finalUrl || url.toString(),
       homepage,
@@ -76,7 +80,8 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       openApiRes,
       swaggerRes,
       searchRes,
-      rawProbes,
+      liveProbes,
+      markdownResponse,
       journey,
     ] = await Promise.all([
       safeFetchOptional(`${origin}/robots.txt`, { timeoutMs: 5000, maxBytes: 512_000, accept: "text/plain,*/*" }),
@@ -94,8 +99,10 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
         accept: "text/markdown,text/plain,*/*",
       }),
       probePromise,
+      markdownPromise,
       journeyPromise,
     ]);
+    const rawProbes = liveProbes.results;
 
     const challengeReasons = baselineChallenge;
     const http = toHttpSignals(homepage, challengeReasons);
@@ -148,6 +155,24 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       const probe = signals.probes?.[target.id];
       if (probe) signals.probes![target.id] = withDeclaredPolicy(probe, declaredPolicyFor(target.robotsToken, signals));
     }
+    const reliability = await buildReliabilityReport({
+      origin,
+      url: url.toString(),
+      homepage,
+      signals,
+      probes: signals.probes ?? {},
+      responses: liveProbes.responses,
+      markdownResponse,
+      existing: {
+        mcp: mcpRes,
+        plugin: pluginRes,
+        agentJson: agentRes,
+        llmsTxt: llmsRes,
+        llmsFullTxt: llmsFullRes,
+      },
+    });
+    signals.probes = attachParityToProbes(signals.probes ?? {}, reliability);
+    signals.reliability = reliability;
     const scored = scoreSignals(signals);
     const diagnostics = await finishDiagnostics(url.toString(), tlsAudit, signals);
     const highlights = [...scored.highlights];
@@ -171,6 +196,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       actionability: html?.actionability ?? null,
       journey,
       signals,
+      reliability,
       requesterIp,
     };
   } catch (error) {
@@ -247,7 +273,7 @@ function looksLikeHtml(result: { headers: Record<string, string>; body: string }
 }
 
 function toHttpSignals(
-  homepage: Awaited<ReturnType<typeof safeFetch>>,
+  homepage: SafeFetchResult,
   challengeReasons: string[],
 ): HttpSignals {
   const securityHeaders = SECURITY_HEADERS.filter((name) => Boolean(homepage.headers[name]));
@@ -278,6 +304,8 @@ function pickHeaders(headers: Record<string, string>): Record<string, string> {
     "server",
     "cf-ray",
     "cf-mitigated",
+    "link",
+    "x-markdown-tokens",
     "x-frame-options",
     "strict-transport-security",
     "content-security-policy",

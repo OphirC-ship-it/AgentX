@@ -213,6 +213,13 @@ async function requestAddress(url: URL, address: string, options: RequestOnceOpt
                 reject(new Error("Response exceeded the size limit."));
                 return;
               }
+              const encoding = Array.isArray(headers["content-encoding"])
+                ? headers["content-encoding"][0]
+                : headers["content-encoding"];
+              if (encoding && encoding !== "identity") {
+                reject(new Error("Response could not be decompressed."));
+                return;
+              }
               decoded = raw;
             }
             if (decoded.length > limit && !options.truncate) {
