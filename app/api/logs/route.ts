@@ -13,13 +13,13 @@ export async function GET(request: Request) {
   const format = url.searchParams.get("format");
   const includeResult = url.searchParams.get("includeResult") === "true" || format === "json";
   const limitParam = url.searchParams.get("limit");
-  const signedIn = Boolean(getSessionFromRequest(request)?.email);
+  const session = getSessionFromRequest(request);
   const logs = filterScanLogs(await listScanLogs(), {
     q: url.searchParams.get("q"),
     status: url.searchParams.get("status") || "all",
     limit: limitParam ? Number(limitParam) : format ? 500 : 100,
     includeResult,
-  }).map((entry) => redactScanLogForViewer(entry, signedIn));
+  }).map((entry) => redactScanLogForViewer(entry, { signedIn: Boolean(session?.email), email: session?.email ?? null }));
   const storageMode = scanLogStorageMode();
 
   if (format === "csv") {

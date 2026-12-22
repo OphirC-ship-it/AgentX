@@ -8,6 +8,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!log) {
     return Response.json({ error: "Scan log not found." }, { status: 404 });
   }
-  const signedIn = Boolean(getSessionFromRequest(request)?.email);
-  return Response.json({ storageMode: scanLogStorageMode(), log: redactScanLogForViewer(log, signedIn) });
+  const session = getSessionFromRequest(request);
+  return Response.json({
+    storageMode: scanLogStorageMode(),
+    log: redactScanLogForViewer(log, { signedIn: Boolean(session?.email), email: session?.email ?? null }),
+  });
 }

@@ -189,14 +189,23 @@ export function redactScanLogDiagnostics(entry: ScanLogEntry, signedIn: boolean)
   return { ...entry, result: { ...entry.result, diagnostics: null } };
 }
 
-export function redactScanLogForViewer(entry: ScanLogEntry, signedIn: boolean): ScanLogEntry {
-  const redacted = redactScanLogDiagnostics(entry, signedIn);
-  if (signedIn) return redacted;
+export function redactScanLogForViewer(
+  entry: ScanLogEntry,
+  viewer: boolean | { signedIn?: boolean; email?: string | null; revealSecrets?: boolean } = false,
+): ScanLogEntry {
+  const signedIn = typeof viewer === "boolean" ? viewer : Boolean(viewer.signedIn || viewer.email);
+  const email = typeof viewer === "boolean" ? null : viewer.email ?? null;
+  const revealSecrets = typeof viewer === "boolean" ? viewer : Boolean(viewer.revealSecrets);
+  const ownsLog = Boolean(email && entry.userEmail && email.toLowerCase() === entry.userEmail.toLowerCase());
+  const redacted = redactScanLogDiagnostics(entry, signedIn || revealSecrets);
+  if (revealSecrets || ownsLog) return redacted;
   return {
     ...redacted,
     scanToken: null,
     userEmail: null,
-    result: redacted.result ? { ...redacted.result, requesterIp: null, diagnostics: null } : null,
+    result: redacted.result
+      ? { ...redacted.result, requesterIp: null, diagnostics: signedIn ? redacted.result.diagnostics ?? null : null }
+      : null,
   };
 }
 

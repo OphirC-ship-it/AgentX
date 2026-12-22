@@ -1,6 +1,6 @@
 import net from "node:net";
 import tls from "node:tls";
-import { resolvePublicAddresses } from "@/lib/ssrf";
+import { assertPublicIp, resolvePublicAddresses } from "@/lib/ssrf";
 import type { RootCauseDiagnosis, TlsIpResult, TlsIpStatus, TlsPoolReport } from "@/lib/types";
 
 export const TLS_DIAGNOSTIC_IP_CAP = 8;
@@ -64,6 +64,11 @@ export function summarizeTlsPool(hostname: string, port: number, results: TlsIpR
 
 export function probeTlsIp(ip: string, hostname: string, port: number, timeoutMs: number): Promise<TlsIpResult> {
   const family = net.isIP(ip) === 6 ? "IPv6" : "IPv4";
+  try {
+    assertPublicIp(ip);
+  } catch (error) {
+    return Promise.resolve(connectFailure(ip, family, error instanceof Error ? error.message : "Private address blocked."));
+  }
   return new Promise((resolve) => {
     const socket = tls.connect(
       {

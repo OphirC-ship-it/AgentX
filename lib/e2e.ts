@@ -81,7 +81,8 @@ export async function runE2EFlow(input: {
             await route.abort();
             return;
           }
-          if (requestUrl.hostname === "localhost" || (net.isIP(requestUrl.hostname) && isPrivateIp(requestUrl.hostname))) {
+          const requestHost = requestUrl.hostname.replace(/^\[|\]$/g, "");
+          if (requestHost === "localhost" || (net.isIP(requestHost) && isPrivateIp(requestHost))) {
             await route.abort();
             return;
           }

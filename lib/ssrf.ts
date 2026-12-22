@@ -106,48 +106,91 @@ export function assertSafePort(url: URL): void {
 export function isPrivateIp(ip: string): boolean {
   const normalized = ip.toLowerCase().replace(/^\[|\]$/g, "");
 
-  if (normalized.startsWith("::ffff:")) {
-    const mapped = normalized.slice("::ffff:".length);
-    if (net.isIP(mapped) === 4) {
-      return isPrivateIp(mapped);
-    }
-    const hexMapped = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
-    if (hexMapped) {
-      const hi = Number.parseInt(hexMapped[1], 16);
-      const lo = Number.parseInt(hexMapped[2], 16);
-      const ipv4 = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
-      return isPrivateIp(ipv4);
-    }
-  }
-
   if (net.isIP(normalized) === 4) {
-    const parts = normalized.split(".").map((part) => Number(part));
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 192 && b === 0) return true;
-    if (a === 198 && (b === 18 || b === 19)) return true;
-    if (a === 198 && b === 51) return true;
-    if (a === 203 && b === 0) return true;
-    if (a >= 224) return true;
-    return false;
+    return isPrivateIpv4(normalized);
   }
 
   if (net.isIP(normalized) === 6) {
-    if (normalized === "::" || normalized === "::1") return true;
-    if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true;
-    if (normalized.startsWith("fe8") || normalized.startsWith("fe9")) return true;
-    if (normalized.startsWith("fea") || normalized.startsWith("feb")) return true;
-    if (normalized.startsWith("ff")) return true;
-    if (normalized.startsWith("2001:db8")) return true;
-    if (normalized.startsWith("2001:2")) return true;
+    const hextets = parseIpv6Hextets(normalized);
+    if (!hextets) return true;
+
+    const embedded = embeddedIpv4(hextets);
+    if (embedded) return isPrivateIpv4(embedded);
+
+    const [first] = hextets;
+    if (hextets.every((part, index) => (index === 7 ? part <= 1 : part === 0))) return true;
+    if ((first & 0xfe00) === 0xfc00) return true;
+    if ((first & 0xffc0) === 0xfe80) return true;
+    if ((first & 0xffc0) === 0xfec0) return true;
+    if ((first & 0xff00) === 0xff00) return true;
+    if (first === 0x2001 && hextets[1] === 0x0db8) return true;
+    if (first === 0x2001 && hextets[1] === 0x0002) return true;
+    if (first === 0x2001 && hextets[1] === 0) return true;
+    if (first === 0x0100 && hextets[1] === 0 && hextets[2] === 0 && hextets[3] === 0) return true;
     return false;
   }
 
   return true;
+}
+
+function isPrivateIpv4(ip: string): boolean {
+  const parts = ip.split(".").map((part) => Number(part));
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 192 && b === 0) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51) return true;
+  if (a === 203 && b === 0) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+function parseIpv6Hextets(input: string): number[] | null {
+  let ip = input;
+  if (ip.includes(".")) {
+    const lastColon = ip.lastIndexOf(":");
+    if (lastColon === -1) return null;
+    const ipv4 = ip.slice(lastColon + 1);
+    if (net.isIP(ipv4) !== 4) return null;
+    const parts = ipv4.split(".").map((part) => Number(part));
+    const hi = ((parts[0] << 8) | parts[1]).toString(16);
+    const lo = ((parts[2] << 8) | parts[3]).toString(16);
+    ip = `${ip.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+
+  const halves = ip.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  if (halves.length === 1 && head.length !== 8) return null;
+  const missing = 8 - head.length - tail.length;
+  if (missing < 0) return null;
+  const hextets = [...head, ...Array(halves.length === 2 ? missing : 0).fill("0"), ...tail];
+  if (hextets.length !== 8) return null;
+  const values = hextets.map((part) => Number.parseInt(part, 16));
+  if (values.some((part) => !Number.isInteger(part) || part < 0 || part > 0xffff)) return null;
+  return values;
+}
+
+function embeddedIpv4(hextets: number[]): string | null {
+  const [a, b, c, d, e, f, g, h] = hextets;
+  const ipv4 = (hi: number, lo: number) => `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+
+  // IPv4-mapped ::ffff:0:0/96 and expanded forms.
+  if (a === 0 && b === 0 && c === 0 && d === 0 && e === 0 && f === 0xffff) return ipv4(g, h);
+  // IPv4-translated ::ffff:0:0:0/96.
+  if (a === 0 && b === 0 && c === 0 && d === 0 && e === 0xffff && f === 0) return ipv4(g, h);
+  // NAT64 well-known prefix 64:ff9b::/96.
+  if (a === 0x64 && b === 0xff9b && c === 0 && d === 0 && e === 0 && f === 0) return ipv4(g, h);
+  // Deprecated IPv4-compatible ::/96, excluding :: and ::1.
+  if (a === 0 && b === 0 && c === 0 && d === 0 && e === 0 && f === 0 && !(g === 0 && h <= 1)) return ipv4(g, h);
+  // 6to4 2002::/16 embeds the IPv4 address in the next 32 bits.
+  if (a === 0x2002) return ipv4(b, c);
+  return null;
 }
 
 export function assertPublicIp(ip: string): void {

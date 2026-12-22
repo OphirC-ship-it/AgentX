@@ -8,9 +8,9 @@ import { csvSafeCell, SECURITY_HEADERS } from "@/lib/http-security";
 import { safeReturnTo } from "@/lib/oauth";
 import { resetRateLimitForTests } from "@/lib/rate-limit";
 import { scanLogsToCsv, type ScanLogEntry } from "@/lib/scan-log";
-import { resetScanLogsForTests } from "@/lib/scan-log-store";
+import { appendScanLog, resetScanLogsForTests } from "@/lib/scan-log-store";
 import { openScan, sealScan } from "@/lib/scan-token";
-import { createSessionToken, readSessionToken } from "@/lib/session-cookie";
+import { createSessionToken, readSessionToken, SESSION_COOKIE } from "@/lib/session-cookie";
 import { authSecret } from "@/lib/signed-token";
 import { assertSafeUrl, isPrivateIp, normalizeTargetUrl, SsrfError } from "@/lib/ssrf";
 import { resetStoreForTests } from "@/lib/store";
@@ -69,13 +69,26 @@ describe("security hardening", () => {
     expect(isPrivateIp("fe80::1")).toBe(true);
     expect(isPrivateIp("::ffff:127.0.0.1")).toBe(true);
     expect(isPrivateIp("::ffff:169.254.169.254")).toBe(true);
+    expect(isPrivateIp("0:0:0:0:0:ffff:7f00:1")).toBe(true);
+    expect(isPrivateIp("::ffff:0:7f00:1")).toBe(true);
+    expect(isPrivateIp("64:ff9b::7f00:1")).toBe(true);
+    expect(isPrivateIp("64:ff9b::a9fe:a9fe")).toBe(true);
+    expect(isPrivateIp("::7f00:1")).toBe(true);
+    expect(isPrivateIp("2002:7f00:1::")).toBe(true);
+    expect(isPrivateIp("8.8.8.8")).toBe(false);
+    expect(isPrivateIp("2001:4860:4860::8888")).toBe(false);
     expect(() => normalizeTargetUrl("file:///etc/passwd")).toThrow(SsrfError);
     expect(() => normalizeTargetUrl("javascript:alert(1)")).toThrow(SsrfError);
     expect(() => normalizeTargetUrl("http://[::1]/")).toThrow(SsrfError);
     expect(() => normalizeTargetUrl("http://[::ffff:127.0.0.1]/")).toThrow(SsrfError);
     expect(() => normalizeTargetUrl("http://[::ffff:169.254.169.254]/")).toThrow(SsrfError);
+    expect(() => normalizeTargetUrl("http://[::ffff:0:127.0.0.1]/")).toThrow(SsrfError);
+    expect(() => normalizeTargetUrl("http://[64:ff9b::127.0.0.1]/")).toThrow(SsrfError);
     await expect(assertSafeUrl("http://169.254.169.254/latest/meta-data")).rejects.toBeInstanceOf(SsrfError);
     await expect(assertSafeUrl("http://127.0.0.1/redirect-target")).rejects.toBeInstanceOf(SsrfError);
+    await expect(assertSafeUrl(new URL("http://169.254.169.254/latest/meta-data", "https://example.com"))).rejects.toBeInstanceOf(
+      SsrfError,
+    );
   });
 
   it("neutralizes CSV formula injection", () => {
@@ -83,6 +96,8 @@ describe("security hardening", () => {
     expect(csvSafeCell("+1+1")).toBe("'+1+1");
     expect(csvSafeCell("@SUM(A1)")).toBe("'@SUM(A1)");
     expect(csvSafeCell("-2+3")).toBe("'-2+3");
+    expect(csvSafeCell("\t=1+1")).toBe("'\t=1+1");
+    expect(csvSafeCell("\r=1+1")).toBe(`"'\r=1+1"`);
     const csv = scanLogsToCsv([
       {
         id: "1",
@@ -118,6 +133,7 @@ describe("security hardening", () => {
     expect(safeReturnTo("https://evil.com")).toBe("/");
     expect(safeReturnTo("/%2f%2fevil.com")).toBe("/");
     expect(safeReturnTo("/scan/ok")).toBe("/scan/ok");
+    expect(safeReturnTo("/\u0000/evil")).toBe("/");
   });
 
   it("rejects tampered session and scan tokens", () => {
@@ -179,6 +195,48 @@ describe("security hardening", () => {
     const body = (await listed.json()) as { logs: Array<{ scanToken: string | null; userEmail: string | null }> };
     expect(body.logs[0]?.scanToken).toBeNull();
     expect(body.logs[0]?.userEmail).toBeNull();
+
+    await appendScanLog({
+      id: "scan-other-user",
+      createdAt: new Date().toISOString(),
+      targetUrl: "https://example.com",
+      hostname: "example.com",
+      status: "completed",
+      errorMessage: null,
+      durationMs: 1,
+      score: 10,
+      grade: "F",
+      cloudflareDetected: false,
+      botPreferenceSync: false,
+      policies: { search: null, training: null, agents: null },
+      personalAgents: {
+        "Claude Duet": null,
+        dots: null,
+        "Gemini Tasks": null,
+        Muse: null,
+        Instinct: null,
+      },
+      result: null,
+      scanToken: "v1.secret-token",
+      userEmail: "victim@example.com",
+    });
+    const otherSession = createSessionToken({
+      email: "ada@example.com",
+      name: "Ada",
+      picture: null,
+      sub: "sub-1",
+    });
+    const signedListed = await getLogs(
+      new Request("http://localhost/api/logs?limit=10", {
+        headers: { cookie: `${SESSION_COOKIE}=${otherSession}` },
+      }),
+    );
+    const signedBody = (await signedListed.json()) as {
+      logs: Array<{ id: string; scanToken: string | null; userEmail: string | null }>;
+    };
+    const leaked = signedBody.logs.find((entry) => entry.id === "scan-other-user");
+    expect(leaked?.scanToken).toBeNull();
+    expect(leaked?.userEmail).toBeNull();
   });
 
   it("exposes the required security headers", async () => {

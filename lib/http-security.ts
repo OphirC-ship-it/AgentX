@@ -25,8 +25,8 @@ export async function readJsonBody<T>(request: Request): Promise<{ ok: true; bod
     return { ok: false, response: jsonError("Request body is too large.", 413) };
   }
 
-  const raw = await request.text();
-  if (raw.length > MAX_JSON_BODY_BYTES) {
+  const raw = await readBodyWithLimit(request, MAX_JSON_BODY_BYTES);
+  if (raw == null) {
     return { ok: false, response: jsonError("Request body is too large.", 413) };
   }
   if (!raw.trim()) {
@@ -88,6 +88,24 @@ export const SECURITY_HEADERS: Array<{ key: string; value: string }> = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
 ];
+
+async function readBodyWithLimit(request: Request, maxBytes: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString("utf8");
+}
 
 function allowedOrigins(request: Request): Set<string> {
   const url = new URL(request.url);
