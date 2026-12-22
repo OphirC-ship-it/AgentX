@@ -1,0 +1,59 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+
+export function ScanForm() {
+  const router = useRouter();
+  const [url, setUrl] = useState("https://example.com");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const data = (await response.json()) as { id?: string; error?: string };
+      if (!response.ok || !data.id) {
+        throw new Error(data.error || "Scan failed.");
+      }
+      router.push(`/scan/${data.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Scan failed.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="card p-4 sm:p-5">
+      <label htmlFor="url" className="mb-2 block text-sm text-[#93a0b5]">
+        Public website URL
+      </label>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <input
+          id="url"
+          className="input"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          placeholder="https://your-site.com"
+          autoComplete="url"
+          required
+        />
+        <button className="btn btn-primary min-w-32" disabled={pending} type="submit">
+          {pending ? "Scanning…" : "Scan"}
+        </button>
+      </div>
+      {error ? <p className="mt-3 text-sm text-[#fb7185]">{error}</p> : null}
+      <p className="mt-3 text-xs text-[#93a0b5]">
+        Free initial scan. No login required. We fetch public HTTP signals only and block private networks.
+      </p>
+    </form>
+  );
+}

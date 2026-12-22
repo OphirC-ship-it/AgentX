@@ -1,0 +1,218 @@
+import http from "node:http";
+import https from "node:https";
+import { URL } from "node:url";
+import zlib from "node:zlib";
+import {
+  SsrfError,
+  assertSafeUrl,
+  isRedirectStatus,
+  resolvePublicAddresses,
+} from "@/lib/ssrf";
+
+export const SCAN_USER_AGENT =
+  "AgentReadinessChecker/0.1 (+https://github.com/agent-readiness-checker; compatibility scan)";
+
+export type SafeFetchOptions = {
+  timeoutMs?: number;
+  maxBytes?: number;
+  maxRedirects?: number;
+  method?: "GET" | "HEAD";
+  accept?: string;
+  headers?: Record<string, string>;
+};
+
+export type SafeFetchResult = {
+  url: string;
+  finalUrl: string;
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+  bytes: number;
+  redirected: boolean;
+  latencyMs: number;
+};
+
+const DEFAULT_TIMEOUT_MS = 8000;
+const DEFAULT_MAX_BYTES = 1_500_000;
+const DEFAULT_MAX_REDIRECTS = 5;
+
+export async function safeFetch(
+  input: string,
+  options: SafeFetchOptions = {},
+): Promise<SafeFetchResult> {
+  const started = Date.now();
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+  const method = options.method ?? "GET";
+
+  let current = await assertSafeUrl(input);
+  const original = current.toString();
+  let redirected = false;
+
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const remaining = timeoutMs - (Date.now() - started);
+    if (remaining <= 0) {
+      throw new Error("Request timed out.");
+    }
+
+    const response = await requestOnce(current, {
+      method,
+      timeoutMs: remaining,
+      maxBytes,
+      accept: options.accept,
+      headers: options.headers,
+    });
+
+    if (isRedirectStatus(response.status)) {
+      const location = response.headers.location;
+      if (!location) {
+        throw new Error("Redirect response missing Location header.");
+      }
+      if (hop === maxRedirects) {
+        throw new SsrfError("Too many redirects.");
+      }
+      const next = new URL(location, current);
+      current = await assertSafeUrl(next);
+      redirected = true;
+      continue;
+    }
+
+    return {
+      url: original,
+      finalUrl: current.toString(),
+      status: response.status,
+      headers: response.headers,
+      body: response.body,
+      bytes: response.bytes,
+      redirected,
+      latencyMs: Date.now() - started,
+    };
+  }
+
+  throw new SsrfError("Too many redirects.");
+}
+
+export async function safeFetchOptional(
+  input: string,
+  options: SafeFetchOptions = {},
+): Promise<SafeFetchResult | null> {
+  try {
+    return await safeFetch(input, options);
+  } catch {
+    return null;
+  }
+}
+
+type RequestOnceOptions = {
+  method: "GET" | "HEAD";
+  timeoutMs: number;
+  maxBytes: number;
+  accept?: string;
+  headers?: Record<string, string>;
+};
+
+type RawResponse = {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+  bytes: number;
+};
+
+async function requestOnce(url: URL, options: RequestOnceOptions): Promise<RawResponse> {
+  const addresses = await resolvePublicAddresses(url.hostname);
+  const address = addresses[0];
+  const family = address.includes(":") ? 6 : 4;
+  const isHttps = url.protocol === "https:";
+  const transport = isHttps ? https : http;
+  const port = url.port ? Number(url.port) : isHttps ? 443 : 80;
+
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      {
+        host: address,
+        family,
+        port,
+        servername: isHttps ? url.hostname : undefined,
+        path: `${url.pathname}${url.search}`,
+        method: options.method,
+        timeout: options.timeoutMs,
+        headers: {
+          Host: url.host,
+          "User-Agent": SCAN_USER_AGENT,
+          Accept: options.accept ?? "text/html,application/xhtml+xml,application/xml,text/plain,application/json;q=0.9,*/*;q=0.8",
+          "Accept-Encoding": "gzip, deflate, br",
+          Connection: "close",
+          ...options.headers,
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let received = 0;
+        let aborted = false;
+
+        res.on("data", (chunk: Buffer) => {
+          received += chunk.length;
+          if (received > options.maxBytes) {
+            aborted = true;
+            req.destroy();
+            reject(new Error("Response exceeded the size limit."));
+            return;
+          }
+          chunks.push(chunk);
+        });
+
+        res.on("end", () => {
+          if (aborted) return;
+          try {
+            const raw = Buffer.concat(chunks);
+            const decoded = decodeBody(raw, res.headers["content-encoding"]);
+            if (decoded.length > options.maxBytes) {
+              reject(new Error("Response exceeded the size limit."));
+              return;
+            }
+            resolve({
+              status: res.statusCode ?? 0,
+              headers: flattenHeaders(res.headers),
+              body: decoded.toString("utf8"),
+              bytes: decoded.length,
+            });
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
+
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Request timed out."));
+    });
+    req.on("error", (error) => {
+      reject(error);
+    });
+    req.end();
+  });
+}
+
+function flattenHeaders(headers: http.IncomingHttpHeaders): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(headers)) {
+    if (typeof value === "string") out[key.toLowerCase()] = value;
+    else if (Array.isArray(value)) out[key.toLowerCase()] = value.join(", ");
+  }
+  return out;
+}
+
+function decodeBody(raw: Buffer, encoding: string | string[] | undefined): Buffer {
+  const value = Array.isArray(encoding) ? encoding[0] : encoding;
+  if (!value || value === "identity") return raw;
+  if (value === "gzip") return zlib.gunzipSync(raw);
+  if (value === "deflate") return zlib.inflateSync(raw);
+  if (value === "br") return zlib.brotliDecompressSync(raw);
+  return raw;
+}
+
+export function headerValue(headers: Record<string, string>, name: string): string | null {
+  return headers[name.toLowerCase()] ?? null;
+}

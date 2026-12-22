@@ -1,0 +1,289 @@
+import { AGENTS } from "@/lib/agents";
+import { analyzeHtml, analyzeLlmsTxt, detectChallenge, looksLikeJson, looksLikeOpenApi } from "@/lib/html";
+import { evaluateRobots, parseRobots } from "@/lib/robots";
+import { headerValue, safeFetch, safeFetchOptional } from "@/lib/safe-fetch";
+import { scoreSignals } from "@/lib/scoring";
+import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
+import type {
+  DiscoverySignals,
+  HtmlSignals,
+  HttpSignals,
+  LlmsSignals,
+  RobotsSignals,
+  ScanRecord,
+  ScanSignals,
+  WellKnownHit,
+} from "@/lib/types";
+
+const SECURITY_HEADERS = [
+  "strict-transport-security",
+  "content-security-policy",
+  "x-frame-options",
+  "x-content-type-options",
+  "referrer-policy",
+  "permissions-policy",
+];
+
+export async function analyzeUrl(input: string, requesterIp: string | null = null): Promise<ScanRecord> {
+  const started = Date.now();
+  const id = crypto.randomUUID();
+  let url: URL;
+  try {
+    url = normalizeTargetUrl(input);
+  } catch (error) {
+    return errorScan(id, input, started, requesterIp, error);
+  }
+
+  try {
+    const origin = url.origin;
+    const homepage = await safeFetch(url.toString(), {
+      timeoutMs: 8000,
+      maxBytes: 1_500_000,
+      accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+    });
+
+    const [
+      robotsRes,
+      llmsRes,
+      llmsFullRes,
+      sitemapRes,
+      mcpRes,
+      pluginRes,
+      agentRes,
+      openApiRes,
+      swaggerRes,
+    ] = await Promise.all([
+      safeFetchOptional(`${origin}/robots.txt`, { timeoutMs: 5000, maxBytes: 500_000, accept: "text/plain,*/*" }),
+      safeFetchOptional(`${origin}/llms.txt`, { timeoutMs: 5000, maxBytes: 200_000, accept: "text/plain,text/markdown,*/*" }),
+      safeFetchOptional(`${origin}/llms-full.txt`, { timeoutMs: 5000, maxBytes: 400_000, accept: "text/plain,text/markdown,*/*" }),
+      safeFetchOptional(`${origin}/sitemap.xml`, { timeoutMs: 5000, maxBytes: 400_000, accept: "application/xml,text/xml,*/*" }),
+      safeFetchOptional(`${origin}/.well-known/mcp`, { timeoutMs: 4000, maxBytes: 100_000 }),
+      safeFetchOptional(`${origin}/.well-known/ai-plugin.json`, { timeoutMs: 4000, maxBytes: 100_000 }),
+      safeFetchOptional(`${origin}/.well-known/agent.json`, { timeoutMs: 4000, maxBytes: 100_000 }),
+      safeFetchOptional(`${origin}/openapi.json`, { timeoutMs: 4000, maxBytes: 200_000 }),
+      safeFetchOptional(`${origin}/swagger.json`, { timeoutMs: 4000, maxBytes: 200_000 }),
+    ]);
+
+    const challengeReasons = detectChallenge(homepage.status, homepage.headers, homepage.body);
+    const http = toHttpSignals(homepage, challengeReasons);
+    const html = homepage.body && looksLikeHtml(homepage) ? analyzeHtml(homepage.body) : null;
+    const robots = toRobotsSignals(robotsRes);
+    const llms = toLlmsSignals(llmsRes, llmsFullRes);
+    const discovery = toDiscoverySignals({
+      mcpRes,
+      pluginRes,
+      agentRes,
+      openApiRes,
+      swaggerRes,
+      sitemapRes,
+      robots,
+      html,
+    });
+
+    const signals: ScanSignals = {
+      url: url.toString(),
+      http,
+      html,
+      robots,
+      llms,
+      discovery,
+      errors: [],
+    };
+    const scored = scoreSignals(signals);
+
+    return {
+      id,
+      url: url.toString(),
+      createdAt: new Date().toISOString(),
+      latencyMs: Date.now() - started,
+      status: "ok",
+      error: null,
+      overallScore: scored.overallScore,
+      subScores: scored.subScores,
+      highlights: scored.highlights,
+      agents: scored.agents,
+      signals,
+      requesterIp,
+    };
+  } catch (error) {
+    return errorScan(id, url.toString(), started, requesterIp, error);
+  }
+}
+
+function errorScan(
+  id: string,
+  url: string,
+  started: number,
+  requesterIp: string | null,
+  error: unknown,
+): ScanRecord {
+  const message = error instanceof Error ? error.message : "Scan failed.";
+  const ssrf = error instanceof SsrfError;
+  return {
+    id,
+    url,
+    createdAt: new Date().toISOString(),
+    latencyMs: Date.now() - started,
+    status: "error",
+    error: message,
+    overallScore: 0,
+    subScores: { access: 0, readability: 0, metadata: 0, discovery: 0, policy: 0 },
+    highlights: [ssrf ? "The URL was rejected by the SSRF guard." : message],
+    agents: [],
+    signals: null,
+    requesterIp,
+  };
+}
+
+function looksLikeHtml(result: { headers: Record<string, string>; body: string }): boolean {
+  const type = result.headers["content-type"] || "";
+  return type.includes("html") || /<html|<body|<div/i.test(result.body.slice(0, 500));
+}
+
+function toHttpSignals(
+  homepage: Awaited<ReturnType<typeof safeFetch>>,
+  challengeReasons: string[],
+): HttpSignals {
+  const securityHeaders = SECURITY_HEADERS.filter((name) => Boolean(homepage.headers[name]));
+  return {
+    finalUrl: homepage.finalUrl,
+    status: homepage.status,
+    redirected: homepage.redirected,
+    headers: pickHeaders(homepage.headers),
+    xRobotsTag: headerValue(homepage.headers, "x-robots-tag"),
+    contentSignal: headerValue(homepage.headers, "content-signal"),
+    cacheControl: headerValue(homepage.headers, "cache-control"),
+    securityHeaders,
+    challenge: challengeReasons.length > 0,
+    challengeReasons,
+    server: headerValue(homepage.headers, "server"),
+    contentType: headerValue(homepage.headers, "content-type"),
+    bytes: homepage.bytes,
+    latencyMs: homepage.latencyMs,
+  };
+}
+
+function pickHeaders(headers: Record<string, string>): Record<string, string> {
+  const keep = [
+    "content-type",
+    "cache-control",
+    "x-robots-tag",
+    "content-signal",
+    "server",
+    "cf-ray",
+    "cf-mitigated",
+    "x-frame-options",
+    "strict-transport-security",
+    "content-security-policy",
+    "retry-after",
+  ];
+  const out: Record<string, string> = {};
+  for (const key of keep) {
+    if (headers[key]) out[key] = headers[key];
+  }
+  return out;
+}
+
+function toRobotsSignals(
+  robotsRes: Awaited<ReturnType<typeof safeFetchOptional>>,
+): RobotsSignals {
+  const present = Boolean(robotsRes && robotsRes.status >= 200 && robotsRes.status < 300 && robotsRes.body.trim());
+  const parsed = present && robotsRes ? parseRobots(robotsRes.body) : { groups: [], sitemaps: [] };
+  const agents: RobotsSignals["agents"] = {};
+  for (const agent of AGENTS) {
+    const decisions = agent.userAgents.map((ua) => evaluateRobots(parsed, ua, "/"));
+    const blocked = decisions.find((item) => !item.allowed);
+    agents[agent.userAgents[0]] = blocked ?? decisions[0];
+  }
+  return {
+    present,
+    status: robotsRes?.status ?? null,
+    sitemaps: parsed.sitemaps,
+    rawPreview: present && robotsRes ? robotsRes.body.slice(0, 1200) : null,
+    agents,
+  };
+}
+
+function toLlmsSignals(
+  llmsRes: Awaited<ReturnType<typeof safeFetchOptional>>,
+  llmsFullRes: Awaited<ReturnType<typeof safeFetchOptional>>,
+): LlmsSignals {
+  const llmsPresent = Boolean(llmsRes && llmsRes.status >= 200 && llmsRes.status < 300 && llmsRes.body.trim());
+  const structure = llmsPresent && llmsRes ? analyzeLlmsTxt(llmsRes.body) : { structured: false, hasTitle: false, linkCount: 0 };
+  return {
+    llmsTxt: {
+      present: llmsPresent,
+      status: llmsRes?.status ?? null,
+      structured: structure.structured,
+      hasTitle: structure.hasTitle,
+      linkCount: structure.linkCount,
+      bytes: llmsRes?.bytes ?? 0,
+    },
+    llmsFullTxt: {
+      present: Boolean(llmsFullRes && llmsFullRes.status >= 200 && llmsFullRes.status < 300 && llmsFullRes.body.trim()),
+      status: llmsFullRes?.status ?? null,
+      bytes: llmsFullRes?.bytes ?? 0,
+    },
+  };
+}
+
+function toDiscoverySignals(input: {
+  mcpRes: Awaited<ReturnType<typeof safeFetchOptional>>;
+  pluginRes: Awaited<ReturnType<typeof safeFetchOptional>>;
+  agentRes: Awaited<ReturnType<typeof safeFetchOptional>>;
+  openApiRes: Awaited<ReturnType<typeof safeFetchOptional>>;
+  swaggerRes: Awaited<ReturnType<typeof safeFetchOptional>>;
+  sitemapRes: Awaited<ReturnType<typeof safeFetchOptional>>;
+  robots: RobotsSignals;
+  html: HtmlSignals | null;
+}): DiscoverySignals {
+  const sitemapFromRobots = input.robots.sitemaps[0] ?? null;
+  const sitemapPresent = Boolean(
+    (input.sitemapRes && input.sitemapRes.status >= 200 && input.sitemapRes.status < 300 && /<urlset|<sitemapindex/i.test(input.sitemapRes.body)) ||
+      sitemapFromRobots,
+  );
+  return {
+    mcp: wellKnown(input.mcpRes),
+    aiPlugin: wellKnown(input.pluginRes, true),
+    agentJson: wellKnown(input.agentRes, true),
+    openApi: openApiHit(input.openApiRes),
+    swagger: openApiHit(input.swaggerRes),
+    sitemap: {
+      present: sitemapPresent,
+      status: input.sitemapRes?.status ?? null,
+      url: sitemapFromRobots || (input.sitemapRes ? input.sitemapRes.finalUrl : null),
+      source: sitemapFromRobots ? "robots" : input.sitemapRes && sitemapPresent ? "default" : null,
+    },
+  };
+}
+
+function wellKnown(
+  result: Awaited<ReturnType<typeof safeFetchOptional>>,
+  requireJson = false,
+): WellKnownHit {
+  const present = Boolean(
+    result &&
+      result.status >= 200 &&
+      result.status < 300 &&
+      result.body.trim() &&
+      (!requireJson || looksLikeJson(result.body)),
+  );
+  return {
+    present,
+    status: result?.status ?? null,
+    contentType: result?.headers["content-type"] ?? null,
+    validJson: result ? looksLikeJson(result.body) : false,
+    bytes: result?.bytes ?? 0,
+  };
+}
+
+function openApiHit(result: Awaited<ReturnType<typeof safeFetchOptional>>): WellKnownHit {
+  const present = Boolean(result && result.status >= 200 && result.status < 300 && looksLikeOpenApi(result.body));
+  return {
+    present,
+    status: result?.status ?? null,
+    contentType: result?.headers["content-type"] ?? null,
+    validJson: result ? looksLikeJson(result.body) : false,
+    bytes: result?.bytes ?? 0,
+  };
+}

@@ -1,0 +1,14 @@
+import { describe, expect, it } from "vitest";
+import { detectChallenge } from "@/lib/html";
+
+describe("challenge detection", () => {
+  it("does not treat a large content page as a bot wall just because scripts mention captcha", () => {
+    const body = `<html><head><title>Wikipedia, the free encyclopedia</title></head><body>${"article ".repeat(4000)}<script>wgConfirmEditCaptchaNeededForGenericEdit":"hcaptcha"</script></body></html>`;
+    expect(detectChallenge(200, {}, body)).toEqual([]);
+  });
+
+  it("detects a short Cloudflare interstitial", () => {
+    const body = "<html><head><title>Just a moment...</title></head><body>Checking your browser before accessing</body></html>";
+    expect(detectChallenge(200, { "cf-mitigated": "challenge" }, body).length).toBeGreaterThan(0);
+  });
+});
