@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ResultCard } from "@/components/ResultCard";
+import { ResultCard, VerdictBadge } from "@/components/ResultCard";
 import { explainOverall, explainPillar } from "@/lib/check-explainers";
+import { tierFromScore } from "@/lib/result-score";
 import { cacheScan } from "@/lib/scan-cache";
 import { scanPath } from "@/lib/scan-path";
 import {
@@ -200,7 +201,7 @@ export function ScanLogs() {
                 <tr>
                   <th className="pb-3 font-medium">Timestamp</th>
                   <th className="pb-3 font-medium">Target URL / Domain</th>
-                  <th className="pb-3 font-medium">Score & Grade</th>
+                  <th className="pb-3 font-medium">Score & Verdict</th>
                   <th className="pb-3 font-medium">Policy Summary</th>
                   <th className="pb-3 font-medium">Actions</th>
                 </tr>
@@ -308,7 +309,7 @@ function LogRow({
   onInspect: () => void;
 }) {
   return (
-    <tr className="border-t border-white/10 align-top">
+    <tr className="border-t border-[#1E293B] align-top">
       <td className="py-3 pr-4 text-[#b7c2d4]">{formatTime(entry.createdAt)}</td>
       <td className="py-3 pr-4">
         <p className="break-all font-medium">{entry.targetUrl || "Unknown URL"}</p>
@@ -341,19 +342,14 @@ function ScoreBadge({ entry }: { entry: ScanLogEntry }) {
   if (entry.status === "error" || entry.score == null) {
     return <span className="badge badge-blocked">Error</span>;
   }
-  const tone = entry.score >= 75 ? "badge-works" : entry.score >= 50 ? "badge-partial" : "badge-blocked";
-  return (
-    <span className={`badge ${tone}`}>
-      {entry.score} · {entry.grade}
-    </span>
-  );
+  return <VerdictBadge tier={tierFromScore(entry.score)} score={entry.score} />;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="card p-4">
-      <p className="text-xs uppercase tracking-[0.14em] text-[#22D3EE]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold">{value}</p>
+    <div className="kpi-tile">
+      <p className="text-2xl font-semibold tracking-tight text-white">{value}</p>
+      <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">{label}</p>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export function Header() {
   const returnTo = pathname.startsWith("/sign-in") ? "/" : pathname;
 
   return (
-    <header className="border-b border-white/10 bg-black">
+    <header className="border-b border-[#1E293B] bg-[#060913]">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4">
         <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Image

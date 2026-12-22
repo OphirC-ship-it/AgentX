@@ -65,7 +65,7 @@ export function CloudflarePolicyReport({
         <p className="mt-2 max-w-3xl text-sm leading-6 text-[#b7c2d4]">{report.honestyNote}</p>
         <div className="mt-5 grid gap-3 md:grid-cols-2">
           {report.personalAgents.map((agent) => (
-            <article key={agent.id} className="rounded-2xl border border-white/10 bg-black/20 p-4">
+            <article key={agent.id} className="rounded-2xl border border-[#1E293B] bg-[#111C33] p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="font-semibold">{agent.name}</h3>

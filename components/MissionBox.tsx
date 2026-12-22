@@ -111,7 +111,7 @@ export function MissionBox({
             <button
               key={example}
               type="button"
-              className="rounded-full border border-white/10 px-3 py-1.5 text-sm text-[#d5deea]"
+              className="rounded-full border border-[#1E293B] px-3 py-1.5 text-sm text-[#d5deea]"
               dir={/[\u0590-\u05FF]/.test(example) ? "rtl" : "ltr"}
               onClick={() => setPrompt(example)}
             >

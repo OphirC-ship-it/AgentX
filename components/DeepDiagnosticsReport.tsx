@@ -53,7 +53,7 @@ function TlsPoolTable({ pool }: { pool: TlsPoolReport }) {
       ) : null}
       <div className="space-y-3 md:hidden">
         {pool.results.map((row) => (
-          <article key={`${pool.hostname}-${row.ip}-card`} className="rounded-xl border border-white/10 bg-black/20 p-3">
+          <article key={`${pool.hostname}-${row.ip}-card`} className="rounded-xl border border-[#1E293B] bg-[#111C33] p-3">
             <div className="flex items-start justify-between gap-3">
               <p className="break-words font-mono text-xs text-[#d5deea]">
                 {row.ip}
@@ -82,7 +82,7 @@ function TlsPoolTable({ pool }: { pool: TlsPoolReport }) {
           </thead>
           <tbody>
             {pool.results.map((row) => (
-              <tr key={`${pool.hostname}-${row.ip}`} className="border-t border-white/10 align-top">
+              <tr key={`${pool.hostname}-${row.ip}`} className="border-t border-[#1E293B] align-top">
                 <td className="py-2 pr-4 font-mono text-xs text-[#d5deea]">
                   {row.ip}
                   <span className="ml-2 text-[#b7c2d4]">{row.family}</span>
@@ -135,7 +135,7 @@ function IssueCard({ issue }: { issue: DeepDiagnosticIssue }) {
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="mt-3 rounded-xl border border-white/10 bg-black/30 p-3">
+    <div className="mt-3 rounded-xl border border-[#1E293B] bg-[#0B1120] p-3">
       <p className="text-xs uppercase tracking-[0.12em] text-[#b7c2d4]">DevOps verification</p>
       <code className="mt-2 block break-all font-mono text-xs text-[#22D3EE]">{command}</code>
       <button

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { E2EPanel } from "@/components/E2EPanel";
@@ -84,8 +85,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
   return (
     <div className="space-y-8">
       <section className="glass-hero p-6 sm:p-8">
-        <div className="grid items-center gap-8 lg:grid-cols-[168px_1fr]">
-          <ScoreGauge score={scan.overallScore} />
+        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_168px_150px]">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#22D3EE]">Target domain</p>
             <p className="mt-2 text-2xl font-semibold tracking-tight text-[#F8FAFC]">{hostnameOf(scan.url)}</p>
@@ -102,7 +102,21 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
               </button>
             </div>
           </div>
+          <ScoreGauge score={scan.overallScore} />
+          <div className="hidden overflow-hidden rounded-2xl border border-[#164E63] bg-[#111C33] lg:block">
+            <Image
+              src="/brand/cavemen-campfire.png"
+              alt=""
+              width={934}
+              height={764}
+              className="brand-melt mx-auto h-[118px] w-auto object-contain px-2 pt-3"
+              unoptimized
+            />
+            <p className="px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.16em] text-[#22D3EE]">McCann Digital</p>
+          </div>
         </div>
+
+        {auditExecutive ? <AuditDepthStrip strip={auditExecutive.strip} /> : null}
 
         <div className="mt-8">
           <ResultCard
@@ -123,8 +137,6 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
             );
           })}
         </div>
-
-        {auditExecutive ? <AuditDepthStrip strip={auditExecutive.strip} /> : null}
       </section>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Report sections">
@@ -144,14 +156,14 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
 
       {tab === "overview" ? (
         <div className="space-y-6" role="tabpanel">
-          <section className="glass-panel p-6">
+          <section className="glass-panel report-accent p-6">
             <h3 className="text-xl font-semibold tracking-tight">What to do next</h3>
             <ol className="mt-5 space-y-3">
               {actions.map((action, index) => (
-                <li key={action.id} className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <li key={action.id} className="flex flex-col gap-3 rounded-2xl border border-[#1E293B] bg-[#111C33] p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-semibold">
-                      {index + 1}
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#22D3EE]/40 bg-[#0F172A] text-sm font-semibold text-[#22D3EE]">
+                      {String(index + 1).padStart(2, "0")}
                     </span>
                     <div>
                       <p className="font-semibold text-white">{action.title}</p>
@@ -180,7 +192,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
             />
           ) : null}
 
-          <p className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#b7c2d4]">{safeStrip}</p>
+          <p className="rounded-full border border-[#1E293B] bg-[#0B1120] px-4 py-3 text-sm text-[#94A3B8]">{safeStrip}</p>
 
           <section className="glass-panel report-accent p-6">
             <h3 className="text-xl font-semibold tracking-tight">AI identity and content parity</h3>
@@ -265,7 +277,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
                     </div>
                     <div className="mt-4 space-y-3">
                       {filterAgentMatrix(matrix, filter).map((row) => (
-                        <article key={row.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-[#d5deea]">
+                        <article key={row.id} className="rounded-2xl border border-[#1E293B] bg-[#111C33] p-4 text-sm text-[#d5deea]">
                           <p className="font-semibold text-white">
                             {row.name} · {row.vendor} · {row.role}
                           </p>
@@ -278,7 +290,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
                   </div>
                   {reliability ? <ReliabilityEvidence reliability={reliability} /> : null}
                   {full.signals?.robots.rawPreview ? (
-                    <pre className="overflow-x-auto rounded-xl border border-white/10 bg-black/40 p-3 text-xs leading-5 text-[#d5deea]">
+                    <pre className="overflow-x-auto rounded-xl border border-[#1E293B] bg-[#0B1120] p-3 text-xs leading-5 text-[#d5deea]">
                       {full.signals.robots.rawPreview}
                     </pre>
                   ) : null}
@@ -474,7 +486,7 @@ function AuditLedger({ ledger }: { ledger: AuditDepthReport["ledger"] }) {
           </thead>
           <tbody>
             {ledger.map((row, index) => (
-              <tr key={`${row.layer}-${row.target}-${index}`} className="border-t border-white/10 align-top">
+              <tr key={`${row.layer}-${row.target}-${index}`} className="border-t border-[#1E293B] align-top">
                 <td className="py-2 pr-3 font-semibold text-white">{row.layer}</td>
                 <td className="py-2 pr-3">{row.target}</td>
                 <td className="py-2 pr-3">{row.count}</td>
@@ -507,7 +519,7 @@ function ReliabilityEvidence({ reliability }: { reliability: NonNullable<ScanRec
             </thead>
             <tbody>
               {[...reliability.probes, reliability.markdownProbe].filter(Boolean).map((probe) => (
-                <tr key={probe!.id} className="border-t border-white/10 align-top">
+                <tr key={probe!.id} className="border-t border-[#1E293B] align-top">
                   <td className="py-2 pr-3 font-semibold text-white">{probe!.name}</td>
                   <td className="py-2 pr-3">{probe!.declaredPolicy}</td>
                   <td className="py-2 pr-3">
@@ -536,7 +548,7 @@ function ReliabilityEvidence({ reliability }: { reliability: NonNullable<ScanRec
         <h4 className="font-semibold text-white">Visit #1 vs. Visit #2 Consistency</h4>
         <div className="mt-3 space-y-3">
           {reliability.repeats.map((repeat) => (
-            <article key={repeat.identity} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-[#d5deea]">
+            <article key={repeat.identity} className="rounded-2xl border border-[#1E293B] bg-[#111C33] p-4 text-sm text-[#d5deea]">
               <p className="font-semibold text-white">
                 {repeat.identity} · {repeat.verdict.replaceAll("_", " ")}
               </p>
