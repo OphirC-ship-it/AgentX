@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { buildAuditPdf, pdfFileName } from "@/lib/pdf-report";
+import { loadPdfFonts } from "@/lib/pdf-fonts";
 import type { ScanRecord } from "@/lib/types";
 
 export function DownloadPdfButton({ scan, label = "Download PDF Report" }: { scan: ScanRecord; label?: string }) {
@@ -12,11 +13,13 @@ export function DownloadPdfButton({ scan, label = "Download PDF Report" }: { sca
     setPending(true);
     setError(null);
     try {
-      const [logoDataUrl, campfireDataUrl] = await Promise.all([
+      const [logoDataUrl, campfireDataUrl, heroDataUrl, fonts] = await Promise.all([
         loadImage("/brand/mccann-digital-logo.png"),
         loadImage("/brand/cavemen-campfire.png"),
+        loadImage("/brand/hero-banner.png"),
+        loadPdfFonts(),
       ]);
-      const bytes = buildAuditPdf(scan, { logoDataUrl, campfireDataUrl });
+      const bytes = await buildAuditPdf(scan, { logoDataUrl, campfireDataUrl, heroDataUrl, fonts });
       const copy = new Uint8Array(bytes.byteLength);
       copy.set(bytes);
       const blob = new Blob([copy], { type: "application/pdf" });

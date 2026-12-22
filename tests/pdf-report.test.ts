@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildAuditPdf, pdfFileName, pdfLooksValid } from "@/lib/pdf-report";
+import type { PdfFontBytes } from "@/lib/pdf-fonts";
 import type { ScanRecord } from "@/lib/types";
 
 const scan: ScanRecord = {
@@ -20,6 +23,19 @@ const scan: ScanRecord = {
       userAgents: ["GPTBot"],
       status: "Works",
       summary: "GPTBot can likely access the page.",
+      works: ["Homepage responded with HTTP 200."],
+      fails: [],
+      blockedAt: null,
+      recommendations: [],
+      robots: null,
+    },
+    {
+      id: "applebot",
+      name: "Applebot",
+      vendor: "Apple",
+      userAgents: ["Applebot"],
+      status: "Works",
+      summary: "Applebot can likely access the page.",
       works: ["Homepage responded with HTTP 200."],
       fails: [],
       blockedAt: null,
@@ -77,19 +93,97 @@ const scan: ScanRecord = {
     ],
     healthySummary: null,
   },
+  journey: {
+    summary: "Homepage opened, contact page was a dead end.",
+    navigableCount: 1,
+    totalSteps: 2,
+    steps: [
+      {
+        index: 0,
+        label: "דף הבית",
+        url: "https://555.co.il/",
+        path: "/",
+        status: 200,
+        latencyMs: 120,
+        title: "555",
+        textLength: 800,
+        jsShell: false,
+        challenge: false,
+        challengeReasons: [],
+        loginWall: false,
+        buttons: ["צור קשר"],
+        ctas: ["Contact"],
+        forms: [],
+        progression: "ok",
+        summary: "Readable homepage.",
+        agentCanProgress: true,
+      },
+      {
+        index: 1,
+        label: "Contact",
+        url: "https://555.co.il/contact",
+        path: "/contact",
+        status: 200,
+        latencyMs: 140,
+        title: "Contact",
+        textLength: 220,
+        jsShell: false,
+        challenge: false,
+        challengeReasons: [],
+        loginWall: false,
+        buttons: [],
+        ctas: [],
+        forms: [],
+        progression: "friction",
+        summary: "No next action.",
+        agentCanProgress: false,
+      },
+    ],
+  },
   signals: null,
   requesterIp: null,
 };
 
+function loadFonts(): PdfFontBytes {
+  const dir = path.join(process.cwd(), "public/fonts");
+  const read = (name: string) => new Uint8Array(readFileSync(path.join(dir, name)));
+  return {
+    regular: read("Inter-Regular.ttf"),
+    semibold: read("Inter-SemiBold.ttf"),
+    bold: read("Inter-Bold.ttf"),
+    mono: read("JetBrainsMono-Regular.ttf"),
+    hebrew: read("NotoSansHebrew-Regular.ttf"),
+  };
+}
+
 describe("branded PDF report", () => {
-  it("builds a downloadable PDF that includes deep diagnostics", () => {
-    const bytes = buildAuditPdf(scan);
+  it("builds a downloadable PDF that includes deep diagnostics", async () => {
+    const bytes = await buildAuditPdf(scan, { fonts: loadFonts() });
     expect(pdfLooksValid(bytes)).toBe(true);
     expect(pdfFileName(scan.url, scan.createdAt)).toBe("agentx-audit-555.co.il-2026-12-22.pdf");
     const text = Buffer.from(bytes).toString("latin1");
     expect(text.startsWith("%PDF-")).toBe(true);
-    expect(text).toContain("%PDF-");
-    expect(bytes.byteLength).toBeGreaterThan(500);
-    expect(text.length).toBeGreaterThan(500);
+    expect(bytes.byteLength).toBeGreaterThan(8_000);
+    expect(text.includes("%%EOF")).toBe(true);
+  });
+
+  it("does not crash on control characters, long URLs, or Hebrew labels", async () => {
+    const hostile: ScanRecord = {
+      ...scan,
+      url: `https://example.com/${"very-long-segment-".repeat(40)}`,
+      journey: {
+        summary: "edge",
+        navigableCount: 1,
+        totalSteps: 1,
+        steps: [
+          {
+            ...scan.journey!.steps[0],
+            label: "שלום\u0000עולם\u0007 https://example.com/" + "a".repeat(180),
+          },
+        ],
+      },
+    };
+    const bytes = await buildAuditPdf(hostile, { fonts: loadFonts() });
+    expect(pdfLooksValid(bytes)).toBe(true);
   });
 });
