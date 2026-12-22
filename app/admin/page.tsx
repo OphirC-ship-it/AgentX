@@ -19,7 +19,7 @@ export default async function AdminPage() {
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-5 py-10">
       <div>
-        <p className="text-sm uppercase tracking-[0.16em] text-[#3ee0b2]">AgentX back office</p>
+        <p className="text-sm uppercase tracking-[0.16em] text-[#29d4e8]">AgentX back office</p>
         <h1 className="mt-2 text-3xl font-semibold">Recent scans and E2E runs</h1>
       </div>
       <section className="grid gap-4 sm:grid-cols-3">
@@ -30,7 +30,7 @@ export default async function AdminPage() {
       <section className="card overflow-x-auto p-5">
         <h2 className="mb-4 text-lg font-semibold">Scans</h2>
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="text-[#93a0b5]">
+          <thead className="text-[#b7c2d4]">
             <tr>
               <th className="pb-2">URL</th>
               <th className="pb-2">Score</th>
@@ -55,7 +55,7 @@ export default async function AdminPage() {
       <section className="card overflow-x-auto p-5">
         <h2 className="mb-4 text-lg font-semibold">E2E flow runs</h2>
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="text-[#93a0b5]">
+          <thead className="text-[#b7c2d4]">
             <tr>
               <th className="pb-2">URL</th>
               <th className="pb-2">Flow</th>
@@ -81,7 +81,7 @@ export default async function AdminPage() {
       </section>
       <section className="card p-5">
         <h2 className="mb-4 text-lg font-semibold">Quota usage</h2>
-        <ul className="space-y-2 text-sm text-[#c5d0e0]">
+        <ul className="space-y-2 text-sm text-[#d5deea]">
           {quotas.length ? (
             quotas.map((quota) => (
               <li key={quota.userId}>
@@ -100,7 +100,7 @@ export default async function AdminPage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="card p-5">
-      <p className="text-sm text-[#93a0b5]">{label}</p>
+      <p className="text-sm text-[#b7c2d4]">{label}</p>
       <p className="mt-2 text-2xl font-semibold">{value}</p>
     </div>
   );

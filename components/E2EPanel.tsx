@@ -44,11 +44,11 @@ export function E2EPanel({ scanId, url }: { scanId: string; url: string }) {
   return (
     <section className="card p-6">
       <h2 className="text-xl font-semibold">E2E agent flow tester</h2>
-      <p className="mt-2 text-sm leading-6 text-[#93a0b5]">
+      <p className="mt-2 text-sm leading-6 text-[#b7c2d4]">
         Runs a real headless browser against this URL. The tester stops before payment, purchase, or credential entry.
       </p>
       <form onSubmit={onSubmit} className="mt-5 space-y-4">
-        <label className="block text-sm text-[#93a0b5]">
+        <label className="block text-sm text-[#b7c2d4]">
           Preset flow
           <select
             className="input mt-2"
@@ -63,7 +63,7 @@ export function E2EPanel({ scanId, url }: { scanId: string; url: string }) {
           </select>
         </label>
         {flowId === "custom" ? (
-          <label className="block text-sm text-[#93a0b5]">
+          <label className="block text-sm text-[#b7c2d4]">
             Custom goal
             <input
               className="input mt-2"
@@ -82,7 +82,7 @@ export function E2EPanel({ scanId, url }: { scanId: string; url: string }) {
         <div className="mt-6 space-y-3">
           <div className="flex items-center gap-3">
             <StatusBadge status={run.verdict} />
-            <p className="text-sm text-[#c5d0e0]">{run.summary}</p>
+            <p className="text-sm text-[#d5deea]">{run.summary}</p>
           </div>
           <ol className="space-y-2">
             {run.steps.map((step) => (
@@ -93,7 +93,7 @@ export function E2EPanel({ scanId, url }: { scanId: string; url: string }) {
                   </p>
                   <StatusBadge status={step.status} />
                 </div>
-                <p className="mt-2 text-sm text-[#93a0b5]">{step.detail}</p>
+                <p className="mt-2 text-sm text-[#b7c2d4]">{step.detail}</p>
                 {step.blocker ? <p className="mt-1 text-sm text-[#fb7185]">Blocker: {step.blocker}</p> : null}
               </li>
             ))}

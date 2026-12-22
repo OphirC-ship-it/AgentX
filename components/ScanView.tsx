@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
@@ -71,10 +72,34 @@ export function ScanView({ id }: { id: string }) {
   }, [id, status]);
 
   if (error) {
-    return <p className="text-[#fb7185]">{error}</p>;
+    return (
+      <div className="flex flex-col items-center gap-4 py-10 text-center">
+        <Image
+          src="/brand/cavemen-campfire.png"
+          alt=""
+          width={934}
+          height={764}
+          className="brand-melt h-24 w-auto opacity-80"
+          unoptimized
+        />
+        <p className="text-[#fb7185]">{error}</p>
+      </div>
+    );
   }
   if (!scan) {
-    return <p className="text-[#93a0b5]">Loading scan…</p>;
+    return (
+      <div className="flex flex-col items-center gap-4 py-10 text-center">
+        <Image
+          src="/brand/cavemen-campfire.png"
+          alt=""
+          width={934}
+          height={764}
+          className="brand-melt h-28 w-auto opacity-90"
+          unoptimized
+        />
+        <p className="text-[#b7c2d4]">Loading scan…</p>
+      </div>
+    );
   }
 
   const locked = scan.locked;
@@ -83,12 +108,25 @@ export function ScanView({ id }: { id: string }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-sm uppercase tracking-[0.16em] text-[#3ee0b2]">Scan result</p>
-          <h1 className="mt-2 break-all text-3xl font-semibold">{scan.url}</h1>
-          <p className="mt-2 text-sm text-[#93a0b5]">
-            Completed in {scan.latencyMs} ms · {new Date(scan.createdAt).toLocaleString()}
-          </p>
+        <div className="flex items-start gap-3 sm:gap-4">
+          <Image
+            src="/brand/cavemen-campfire.png"
+            alt=""
+            width={934}
+            height={764}
+            className="brand-melt h-14 w-auto shrink-0 sm:h-16"
+            unoptimized
+          />
+          <div>
+            <p className="text-sm uppercase tracking-[0.16em] text-[#f58220]">Scan result</p>
+            <p className="mt-1 text-xs text-[#29d4e8]">McCann Digital · The Agent & The Caveman</p>
+            <h1 className="mt-2 text-3xl font-semibold leading-tight">
+              <BreakableUrl url={scan.url} />
+            </h1>
+            <p className="mt-2 text-sm text-[#b7c2d4]">
+              Completed in {scan.latencyMs} ms · {new Date(scan.createdAt).toLocaleString()}
+            </p>
+          </div>
         </div>
         <Link href="/" className="btn btn-ghost">
           Scan another URL
@@ -103,7 +141,7 @@ export function ScanView({ id }: { id: string }) {
             <ScoreGauge score={scan.overallScore} label="AgentX Readiness Score" />
             <div>
               <h2 className="text-xl font-semibold">How open and agent-friendly this site is</h2>
-              <ul className="mt-4 space-y-2 text-sm leading-6 text-[#c5d0e0]">
+              <ul className="mt-4 space-y-2 text-sm leading-6 text-[#d5deea]">
                 {scan.highlights.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -117,7 +155,7 @@ export function ScanView({ id }: { id: string }) {
           <section className="card p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-xl font-semibold">Main AI agents</h2>
-              {locked ? <span className="text-sm text-[#93a0b5]">High-level indications</span> : null}
+              {locked ? <span className="text-sm text-[#b7c2d4]">High-level indications</span> : null}
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {agents.map((agent) => (
@@ -126,7 +164,7 @@ export function ScanView({ id }: { id: string }) {
                     <h3 className="font-semibold">{agent.name}</h3>
                     <StatusBadge status={agent.status} />
                   </div>
-                  <p className="mt-2 text-sm leading-6 text-[#93a0b5]">{agent.summary}</p>
+                  <p className="mt-2 text-sm leading-6 text-[#b7c2d4]">{agent.summary}</p>
                 </article>
               ))}
             </div>
@@ -135,7 +173,7 @@ export function ScanView({ id }: { id: string }) {
           {locked ? (
             <section className="card p-6">
               <h2 className="text-xl font-semibold">Unlock the full per-agent report</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#93a0b5]">
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#b7c2d4]">
                 Sign in with Google to see exact robots.txt rules, WAF evidence, JavaScript-shell findings,
                 fix recommendations, and the E2E agent flow tester.
               </p>
@@ -155,6 +193,20 @@ export function ScanView({ id }: { id: string }) {
   );
 }
 
+function BreakableUrl({ url }: { url: string }) {
+  const parts = url.split(/(?<=\/)/);
+  return (
+    <>
+      {parts.map((part, index) => (
+        <span key={`${part}-${index}`}>
+          {part}
+          <wbr />
+        </span>
+      ))}
+    </>
+  );
+}
+
 function SubScoreGrid({ scores }: { scores: SubScores }) {
   const items = [
     ["Access", scores.access],
@@ -167,7 +219,7 @@ function SubScoreGrid({ scores }: { scores: SubScores }) {
     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
       {items.map(([label, value]) => (
         <div key={label} className="rounded-xl border border-white/10 bg-black/20 p-3">
-          <p className="text-xs text-[#93a0b5]">{label}</p>
+          <p className="text-xs text-[#b7c2d4]">{label}</p>
           <p className="mt-1 text-lg font-semibold">{value}</p>
         </div>
       ))}
@@ -187,7 +239,7 @@ function FullReport({
       <div className="card p-6">
         <h2 className="text-xl font-semibold">Full compatibility report</h2>
         {signals ? (
-          <div className="mt-4 grid gap-3 text-sm text-[#c5d0e0] md:grid-cols-2">
+          <div className="mt-4 grid gap-3 text-sm text-[#d5deea] md:grid-cols-2">
             <p>Final URL: {signals.http.finalUrl}</p>
             <p>HTTP status: {signals.http.status}</p>
             <p>X-Robots-Tag: {signals.http.xRobotsTag || "none"}</p>
@@ -207,7 +259,7 @@ function FullReport({
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold">{agent.name}</h3>
-              <p className="text-sm text-[#93a0b5]">{agent.vendor}</p>
+              <p className="text-sm text-[#b7c2d4]">{agent.vendor}</p>
             </div>
             <StatusBadge status={agent.status} />
           </div>
@@ -217,7 +269,7 @@ function FullReport({
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div>
               <h4 className="text-sm font-semibold text-[#34d399]">What works</h4>
-              <ul className="mt-2 space-y-1 text-sm text-[#c5d0e0]">
+              <ul className="mt-2 space-y-1 text-sm text-[#d5deea]">
                 {agent.works.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -225,14 +277,14 @@ function FullReport({
             </div>
             <div>
               <h4 className="text-sm font-semibold text-[#fb7185]">What fails</h4>
-              <ul className="mt-2 space-y-1 text-sm text-[#c5d0e0]">
+              <ul className="mt-2 space-y-1 text-sm text-[#d5deea]">
                 {agent.fails.length ? agent.fails.map((item) => <li key={item}>{item}</li>) : <li>No hard failures recorded.</li>}
               </ul>
             </div>
           </div>
           <div className="mt-4">
-            <h4 className="text-sm font-semibold text-[#7dd3fc]">Recommended fixes</h4>
-            <ul className="mt-2 space-y-1 text-sm text-[#c5d0e0]">
+            <h4 className="text-sm font-semibold text-[#29d4e8]">Recommended fixes</h4>
+            <ul className="mt-2 space-y-1 text-sm text-[#d5deea]">
               {agent.recommendations.map((item) => (
                 <li key={item}>{item}</li>
               ))}

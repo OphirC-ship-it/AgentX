@@ -3,7 +3,7 @@ export function ScoreGauge({ score, label }: { score: number; label?: string }) 
   const radius = 54;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (clamped / 100) * circumference;
-  const color = clamped >= 75 ? "#34d399" : clamped >= 50 ? "#fbbf24" : "#fb7185";
+  const color = clamped >= 75 ? "#29d4e8" : clamped >= 50 ? "#f58220" : "#fb7185";
 
   return (
     <div className="flex flex-col items-center">
@@ -24,11 +24,11 @@ export function ScoreGauge({ score, label }: { score: number; label?: string }) 
         <text x="74" y="70" textAnchor="middle" fill="#e8eef7" fontSize="32" fontWeight="700">
           {clamped}
         </text>
-        <text x="74" y="92" textAnchor="middle" fill="#93a0b5" fontSize="12">
+        <text x="74" y="92" textAnchor="middle" fill="#b7c2d4" fontSize="12">
           / 100
         </text>
       </svg>
-      {label ? <p className="mt-1 text-sm text-[#93a0b5]">{label}</p> : null}
+      {label ? <p className="mt-1 text-sm text-[#b7c2d4]">{label}</p> : null}
     </div>
   );
 }

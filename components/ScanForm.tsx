@@ -53,7 +53,7 @@ export function ScanForm() {
 
   return (
     <form onSubmit={onSubmit} className="card p-4 sm:p-5">
-      <label htmlFor="url" className="mb-2 block text-sm text-[#93a0b5]">
+      <label htmlFor="url" className="mb-2 block text-sm text-[#b7c2d4]">
         Public website URL
       </label>
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -71,7 +71,7 @@ export function ScanForm() {
         </button>
       </div>
       {error ? <p className="mt-3 text-sm text-[#fb7185]">{error}</p> : null}
-      <p className="mt-3 text-xs text-[#93a0b5]">
+      <p className="mt-3 text-xs text-[#b7c2d4]">
         Free initial scan. No login required. We fetch public HTTP signals only and block private networks.
       </p>
     </form>

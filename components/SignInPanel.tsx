@@ -20,7 +20,7 @@ function SignInInner() {
   return (
     <div className="card w-full p-7">
       <h1 className="text-2xl font-semibold">Sign in to AgentX</h1>
-      <p className="mt-3 text-sm leading-6 text-[#93a0b5]">
+      <p className="mt-3 text-sm leading-6 text-[#b7c2d4]">
         Unlock the full AI Agent Readiness & Compatibility report, including per-agent evidence, fix recommendations, and E2E flow tests.
       </p>
       <div className="mt-6 space-y-3">
@@ -36,7 +36,7 @@ function SignInInner() {
             {pending === "google" ? "Redirecting…" : "Continue with Google"}
           </button>
         ) : (
-          <p className="rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-[#93a0b5]">
+          <p className="rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-[#b7c2d4]">
             Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to enable it.
           </p>
         )}
