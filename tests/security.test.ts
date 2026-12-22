@@ -178,6 +178,7 @@ describe("security hardening", () => {
       }),
     );
     expect(huge.status).toBe(413);
+    expect(((await huge.json()) as { error: string }).error).toMatch(/too large/i);
 
     const crossLogout = await logout(
       new Request("http://localhost/api/auth/logout", {

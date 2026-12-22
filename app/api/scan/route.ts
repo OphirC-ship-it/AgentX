@@ -33,11 +33,13 @@ export async function POST(request: Request) {
 
   const parsed = await readJsonBody<{ url?: string }>(request);
   if (!parsed.ok) {
+    const failure = (await parsed.response.json()) as { error?: string };
+    const errorMessage = failure.error || "JSON body with a url field is required.";
     const log = await recordScanLog(
       buildScanLogEntry({
         targetUrl: "",
         status: "error",
-        errorMessage: "JSON body with a url field is required.",
+        errorMessage,
         durationMs: Date.now() - started,
         userEmail,
       }),
