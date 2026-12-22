@@ -23,7 +23,8 @@ import {
   cleanPageName,
   journeyHumanStatus,
 } from "@/lib/executive-report";
-import type { AgentJourney, ScanRecord, TeaserScan } from "@/lib/types";
+import { executiveAuditDepth, pillarTone, resolveAuditDepth } from "@/lib/audit-depth";
+import type { AgentJourney, AuditDepthReport, ScanRecord, TeaserScan } from "@/lib/types";
 
 type ReportScan = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false });
 
@@ -56,6 +57,8 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
     ? Boolean(scan.markdownOrMcpDetected)
     : Boolean(scan.reliability?.markdownOrMcpDetected ?? scan.signals?.reliability?.markdownOrMcpDetected);
   const reliability = scan.locked ? null : scan.reliability ?? scan.signals?.reliability ?? null;
+  const auditExecutive = useMemo(() => executiveAuditDepth(scan.locked ? scan : full), [scan, full]);
+  const auditLedger = scan.locked ? null : resolveAuditDepth(full);
 
   async function copyText(value: string, success: string) {
     try {
@@ -101,6 +104,8 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
             </article>
           ))}
         </div>
+
+        {auditExecutive ? <AuditDepthStrip strip={auditExecutive.strip} /> : null}
       </section>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Report sections">
@@ -141,6 +146,8 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
               ))}
             </ol>
           </section>
+
+          {auditExecutive ? <WhatWeTested pillars={auditExecutive.pillars} /> : null}
 
           {reliabilitySummary ? (
             <section className="glass-panel p-6">
@@ -217,6 +224,7 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
                 <summary className="cursor-pointer text-lg font-semibold">Technical Evidence</summary>
                 <div className="mt-5 space-y-6">
                   <DeepDiagnosticsReport diagnostics={full.diagnostics} />
+                  {auditLedger ? <AuditLedger ledger={auditLedger.ledger} /> : null}
                   <div>
                     <div className="flex flex-wrap gap-2">
                       {(["all", "open", "blocked", "gap"] as const).map((item) => (
@@ -358,6 +366,90 @@ function JourneyMap({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function AuditDepthStrip({ strip }: { strip: AuditDepthReport["strip"] }) {
+  const items = [
+    { label: "Live checks", value: String(strip.liveChecks) },
+    { label: "Identities", value: String(strip.identitiesSimulated) },
+    { label: "Repeat visits", value: String(strip.repeatVisits) },
+    { label: "Internal pages", value: String(strip.internalPagesWalked) },
+    { label: "Secure nodes", value: String(strip.dnsSslNodesVerified) },
+    { label: "Scan time", value: `${(strip.scanDurationMs / 1000).toFixed(1)}s` },
+  ];
+  return (
+    <div className="mt-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {items.map((item) => (
+        <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9aa8bb]">{item.label}</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-white">{item.value}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WhatWeTested({ pillars }: { pillars: AuditDepthReport["pillars"] }) {
+  return (
+    <section className="glass-panel p-6">
+      <h3 className="text-xl font-semibold tracking-tight">What We Tested & What We Found</h3>
+      <div className="mt-5 space-y-3">
+        {pillars.map((pillar) => {
+          const tone = pillarTone(pillar.status);
+          return (
+            <article key={pillar.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-semibold text-white">{pillar.label}</p>
+                <span className={`badge ${tone === "good" ? "badge-good" : tone === "bad" ? "badge-blocked" : tone === "optional" ? "badge-unknown" : "badge-partial"}`}>
+                  {pillar.status}
+                </span>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-[#d5deea]">
+                <span className="text-[#9aa8bb]">What we tested. </span>
+                {pillar.tested}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-[#d5deea]">
+                <span className="text-[#9aa8bb]">What we found. </span>
+                {pillar.found}
+              </p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function AuditLedger({ ledger }: { ledger: AuditDepthReport["ledger"] }) {
+  return (
+    <div>
+      <h4 className="font-semibold text-white">Audit Depth & Evidence Ledger</h4>
+      <div className="mt-3 overflow-x-auto">
+        <table className="min-w-full text-left text-xs text-[#d5deea]">
+          <thead className="text-[#9aa8bb]">
+            <tr>
+              <th className="py-2 pr-3">Layer</th>
+              <th className="py-2 pr-3">Target</th>
+              <th className="py-2 pr-3">Count</th>
+              <th className="py-2 pr-3">Status</th>
+              <th className="py-2 pr-3">Finding</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ledger.map((row, index) => (
+              <tr key={`${row.layer}-${row.target}-${index}`} className="border-t border-white/10 align-top">
+                <td className="py-2 pr-3 font-semibold text-white">{row.layer}</td>
+                <td className="py-2 pr-3">{row.target}</td>
+                <td className="py-2 pr-3">{row.count}</td>
+                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3">{row.finding}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

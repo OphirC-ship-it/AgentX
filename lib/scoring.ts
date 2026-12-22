@@ -84,6 +84,9 @@ export function toTeaser(scan: ScanRecord): TeaserScan {
     journey: scan.journey ?? null,
     reliabilitySummary: scan.reliability?.executiveSummary ?? scan.signals?.reliability?.executiveSummary ?? null,
     markdownOrMcpDetected: Boolean(scan.reliability?.markdownOrMcpDetected ?? scan.signals?.reliability?.markdownOrMcpDetected),
+    auditDepth: scan.auditDepth
+      ? { strip: scan.auditDepth.strip, pillars: scan.auditDepth.pillars }
+      : null,
     locked: true,
   };
 }

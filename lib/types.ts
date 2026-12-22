@@ -104,6 +104,39 @@ export type ReliabilityReport = {
   repeatIssueDetected: boolean;
 };
 
+export type AuditPillarStatus = "Verified" | "Attention" | "Blocked" | "Optional";
+
+export type AuditDepthStrip = {
+  liveChecks: number;
+  identitiesSimulated: number;
+  repeatVisits: number;
+  internalPagesWalked: number;
+  dnsSslNodesVerified: number;
+  scanDurationMs: number;
+};
+
+export type AuditPillar = {
+  id: string;
+  label: string;
+  tested: string;
+  found: string;
+  status: AuditPillarStatus;
+};
+
+export type AuditLedgerRow = {
+  layer: string;
+  target: string;
+  count: number;
+  status: string;
+  finding: string;
+};
+
+export type AuditDepthReport = {
+  strip: AuditDepthStrip;
+  pillars: AuditPillar[];
+  ledger: AuditLedgerRow[];
+};
+
 export type UaProbeResult = {
   id: string;
   name: string;
@@ -507,6 +540,7 @@ export type ScanRecord = {
   actionability?: ActionabilitySignals | null;
   signals: ScanSignals | null;
   reliability?: ReliabilityReport | null;
+  auditDepth?: AuditDepthReport | null;
   requesterIp: string | null;
 };
 
@@ -538,6 +572,7 @@ export type TeaserScan = {
   journey?: AgentJourney | null;
   reliabilitySummary?: string | null;
   markdownOrMcpDetected?: boolean;
+  auditDepth?: Pick<AuditDepthReport, "strip" | "pillars"> | null;
   locked: true;
 };
 

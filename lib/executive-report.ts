@@ -4,6 +4,7 @@ import {
   hostnameOf,
   type ActionItem,
 } from "@/lib/audit-report";
+import { executiveAuditDepth } from "@/lib/audit-depth";
 import type { AgentJourney, DiagnosticsPreview, JourneyStep, ScanRecord } from "@/lib/types";
 
 export type BottomLine = {
@@ -361,6 +362,7 @@ export function executiveCopyBlob(scan: ScanRecord, preview?: DiagnosticsPreview
     ...journey,
     scan.reliability?.executiveSummary ?? "",
     scan.reliability?.markdownOrMcpDetected ? "AI-ready Markdown / MCP detected" : "",
+    ...(executiveAuditDepth(scan)?.pillars.flatMap((pillar) => [pillar.label, pillar.tested, pillar.found, pillar.status]) ?? []),
   ].join("\n");
 }
 

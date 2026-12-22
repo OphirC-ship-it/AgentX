@@ -8,6 +8,7 @@ import {
   buildSpotlightActions,
   journeyExecutiveSummary,
 } from "@/lib/executive-report";
+import { resolveAuditDepth } from "@/lib/audit-depth";
 import { sanitizePdfText } from "@/lib/http-security";
 import type { ScanRecord } from "@/lib/types";
 
@@ -38,6 +39,7 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
   const capabilities = buildCapabilityCards(scan);
   const actions = buildSpotlightActions(scan);
   const tickets = buildItTickets(scan);
+  const auditDepth = resolveAuditDepth(scan);
   let y = 0;
 
   const paintCover = () => {
@@ -118,6 +120,21 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
   heading("Can AI use this site?");
   capabilities.forEach((card) => write(`${card.label}: ${card.status} · ${card.takeaway}`, 11, INK, 4));
   y += 6;
+  if (auditDepth) {
+    heading("Audit depth");
+    write(
+      `${auditDepth.strip.liveChecks} live checks  ·  ${auditDepth.strip.identitiesSimulated} identities  ·  ${auditDepth.strip.repeatVisits} repeat visits  ·  ${auditDepth.strip.internalPagesWalked} internal pages  ·  ${auditDepth.strip.dnsSslNodesVerified} secure-connection nodes  ·  ${auditDepth.strip.scanDurationMs} ms`,
+      10,
+      INK,
+      6,
+    );
+    heading("What we tested and what we found");
+    for (const pillar of auditDepth.pillars) {
+      write(`${pillar.label}  ·  ${pillar.status}`, 10, INK, 2);
+      write(`Tested: ${pillar.tested}`, 9, MUTED, 1);
+      write(`Found: ${pillar.found}`, 9, INK, 4);
+    }
+  }
   if (scan.reliability?.executiveSummary) {
     heading("Test Reliability & Consistency");
     write(scan.reliability.executiveSummary, 11, INK, 4);
@@ -144,6 +161,12 @@ export function buildAuditPdf(scan: ScanRecord, assets: PdfBrandAssets = {}): Ui
   }
 
   heading("Technical evidence appendix");
+  if (auditDepth) {
+    write("Audit depth and evidence ledger", 10, INK, 4);
+    for (const row of auditDepth.ledger) {
+      write(`${row.layer}  ·  ${row.target}  ·  ${row.count}  ·  ${row.status}  ·  ${row.finding}`, 8, MUTED, 2);
+    }
+  }
   if (scan.diagnostics?.tlsPool) {
     write(
       scan.diagnostics.tlsPool.diagnosis?.impactSummary ||

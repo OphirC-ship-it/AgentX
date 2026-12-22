@@ -7,6 +7,7 @@ import { headerValue, safeFetchOptional, type SafeFetchResult } from "@/lib/safe
 import { scoreSignals } from "@/lib/scoring";
 import { declaredPolicyFor } from "@/lib/declared-policy";
 import { attachParityToProbes, buildReliabilityReport } from "@/lib/reliability";
+import { buildAuditDepth } from "@/lib/audit-depth";
 import {
   LIVE_UA_PROBES,
   fetchBrowserBaseline,
@@ -179,13 +180,13 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
     if (diagnostics.tlsPool?.diagnosis) {
       highlights.unshift(diagnostics.tlsPool.diagnosis.impactSummary);
     }
-
-    return {
+    const latencyMs = Date.now() - started;
+    const recordBase = {
       id,
       url: url.toString(),
       createdAt: new Date().toISOString(),
-      latencyMs: Date.now() - started,
-      status: "ok",
+      latencyMs,
+      status: "ok" as const,
       error: null,
       diagnostics,
       overallScore: scored.overallScore,
@@ -198,6 +199,11 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       signals,
       reliability,
       requesterIp,
+    };
+
+    return {
+      ...recordBase,
+      auditDepth: buildAuditDepth(recordBase),
     };
   } catch (error) {
     const diagnostics = await finishDiagnostics(url.toString(), tlsAudit, null);
