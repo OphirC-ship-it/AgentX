@@ -13,13 +13,11 @@ export const JS_SHELL_ROOT_TEXT_MAX = 280;
 export const CHALLENGE_PATTERNS = [
   /just a moment/i,
   /cf-browser-verification/i,
-  /attention required/i,
   /checking your browser/i,
   /verify you are human/i,
   /pardon our interruption/i,
   /enable javascript and cookies to continue/i,
   /request unsuccessful\. incapsula/i,
-  /why have i been blocked/i,
 ];
 
 export function detectChallenge(status: number, headers: Record<string, string>, body: string): string[] {
@@ -30,7 +28,7 @@ export function detectChallenge(status: number, headers: Record<string, string>,
 
   const title = body.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "";
   const sample = `${title}\n${body.slice(0, 4000)}`;
-  const interstitial = body.length < 20_000 || /just a moment|attention required|access denied|captcha/i.test(title);
+  const interstitial = body.length < 20_000 || /just a moment|captcha|verify you are human/i.test(title);
   if (interstitial) {
     for (const pattern of CHALLENGE_PATTERNS) {
       if (pattern.test(sample)) {

@@ -8,7 +8,6 @@ import {
   saveAnalysis,
   saveUpload,
 } from "@/lib/account-store";
-import { normalizeDomain } from "@/lib/domain";
 import type { LogAnalysisRecord, LogUploadRecord } from "@/lib/account-types";
 
 export async function processScreenedRows(input: {
@@ -65,11 +64,9 @@ export async function processLogUpload(input: {
   if (screened.screening.verdict === "rejected") {
     return { ok: false, screening: screened.screening };
   }
-  const host = screened.rows.find((row) => row.host)?.host;
-  const domain = normalizeDomain(host || input.domain);
   const processed = await processScreenedRows({
     ownerId: input.ownerId,
-    domain: domain || input.domain,
+    domain: input.domain,
     rows: screened.rows,
     screening: screened.screening,
     source: "upload",

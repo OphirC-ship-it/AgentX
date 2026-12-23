@@ -19,7 +19,7 @@ describe("log screening", () => {
   it("accepts the Saloona Cloudflare CSV and drops personal fields", () => {
     const bytes = readFileSync(path.join(fixtures, "saloona-logs.csv"));
     const result = screenLogUpload({ filename: "logs.csv", bytes, declaredType: "text/csv" });
-    expect(result.screening.verdict === "passed" || result.screening.verdict === "passed_with_cleaning").toBe(true);
+    expect(result.screening.verdict).toBe("passed");
     expect(result.screening.provider).toBe("cloudflare");
     expect(result.rows.length).toBeGreaterThan(1900);
     expect(result.rows.every((row) => !("clientIP" in row))).toBe(true);

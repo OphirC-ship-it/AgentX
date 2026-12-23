@@ -2,9 +2,8 @@ const FORMULA_PREFIX = /^[=+\-@\t\r]/;
 const SCRIPTISH = /<\s*\/?\s*(script|iframe|object|embed|link|meta|svg|img|style)\b|javascript:|on\w+\s*=|data:text\/html/i;
 const PROMPTISH =
   /\b(ignore (all|any|previous|prior) (instructions|prompts)|system prompt|you are now|developer mode|jailbreak|do not follow|override (the )?instructions)\b/i;
-const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+const IPV4 = /(?<![/\w.])(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)(?![\w.])/g;
 const IPV6 = /\b(?:[a-f0-9]{1,4}:){2,7}[a-f0-9]{1,4}\b/gi;
-const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 
 export const MAX_FIELD_CHARS = 512;
 
@@ -40,7 +39,7 @@ export function sanitizeLogValue(value: unknown, stats: SanitizeStats, maxChars 
     stats.prompt += 1;
   }
   const before = text;
-  text = text.replace(IPV4, "[ip]").replace(IPV6, "[ip]").replace(EMAIL, "[email]");
+  text = text.replace(IPV4, "[ip]").replace(IPV6, "[ip]");
   if (text !== before) stats.personal += 1;
   return text;
 }
