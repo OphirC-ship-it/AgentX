@@ -122,7 +122,7 @@ function toObservedHttp(
     return { status: 0, blocked: true, challenge: false, bytes: 0, matchesBaseline: false };
   }
   const challenge = detectChallenge(response.status, response.headers, response.body).length > 0;
-  const blocked = challenge || response.status >= 400 || response.status === 0;
+  const blocked = challenge || response.status >= 300 || response.status === 0;
   return {
     status: response.status,
     blocked,

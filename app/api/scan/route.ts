@@ -106,6 +106,16 @@ export async function POST(request: Request) {
 
   try {
     await saveScan(scan);
+    if (session?.sub) {
+      const { claimScanForUser, upsertUser } = await import("@/lib/account-store");
+      await upsertUser({
+        id: session.sub,
+        email: session.email,
+        name: session.name,
+        picture: session.picture,
+      });
+      await claimScanForUser(scan, session.sub);
+    }
   } catch {
     // Serverless instances do not share /tmp. The encrypted token below is the durable handoff.
   }

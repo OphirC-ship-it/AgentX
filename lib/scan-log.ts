@@ -5,7 +5,7 @@ export const SCAN_LOG_LIMIT = 500;
 export const SCAN_LOG_STORAGE_KEY = "agentx_scan_logs_v1";
 
 export type ScanLogStatus = "completed" | "error";
-export type ScanLogStorageMode = "upstash" | "blob" | "ephemeral-file";
+export type ScanLogStorageMode = "firestore" | "upstash" | "blob" | "ephemeral-file";
 
 export type ScanLogPolicies = {
   search: string | null;

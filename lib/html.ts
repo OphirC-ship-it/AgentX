@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import type { ActionabilitySignals, HtmlSignals } from "@/lib/types";
 
+/** Status codes that often accompany a bot wall. A status alone is not a challenge. */
 export const CHALLENGE_HTTP_STATUSES = [401, 403, 429, 503] as const;
 
 export const JS_SHELL_TEXT_MAX = 200;
@@ -23,10 +24,6 @@ export const CHALLENGE_PATTERNS = [
 
 export function detectChallenge(status: number, headers: Record<string, string>, body: string): string[] {
   const reasons: string[] = [];
-  if (status === CHALLENGE_HTTP_STATUSES[0]) reasons.push("HTTP 401 unauthorized");
-  if (status === CHALLENGE_HTTP_STATUSES[1]) reasons.push("HTTP 403 forbidden");
-  if (status === CHALLENGE_HTTP_STATUSES[2]) reasons.push("HTTP 429 rate limited");
-  if (status === CHALLENGE_HTTP_STATUSES[3]) reasons.push("HTTP 503 unavailable");
   if ((headers["cf-mitigated"] || "").toLowerCase() === "challenge") {
     reasons.push("Cloudflare cf-mitigated: challenge");
   }

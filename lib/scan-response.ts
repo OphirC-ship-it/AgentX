@@ -21,6 +21,18 @@ export async function scanPayload(scan: ScanRecord, request?: Request) {
   const session = request ? getSessionFromRequest(request) : await getSession();
   if (session?.email) {
     await attachScanLogUser(scan.id, session.email).catch(() => undefined);
+    try {
+      const { claimScanForUser, upsertUser } = await import("@/lib/account-store");
+      await upsertUser({
+        id: session.sub,
+        email: session.email,
+        name: session.name,
+        picture: session.picture,
+      });
+      await claimScanForUser(scan, session.sub);
+    } catch {
+      // Claiming a scan for the dashboard must never block the report.
+    }
   }
   if (!session) return toTeaser(scan);
   return { ...scan, locked: false as const };

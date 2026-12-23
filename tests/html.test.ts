@@ -11,4 +11,14 @@ describe("challenge detection", () => {
     const body = "<html><head><title>Just a moment...</title></head><body>Checking your browser before accessing</body></html>";
     expect(detectChallenge(200, { "cf-mitigated": "challenge" }, body).length).toBeGreaterThan(0);
   });
+
+  it("does not treat a plain 403 block as a challenge", () => {
+    const body = "<html><head><title>403 Forbidden</title></head><body>Access denied by the firewall.</body></html>";
+    expect(detectChallenge(403, {}, body)).toEqual([]);
+  });
+
+  it("still detects a 403 challenge page from interstitial evidence", () => {
+    const body = "<html><head><title>Just a moment...</title></head><body>Checking your browser before accessing</body></html>";
+    expect(detectChallenge(403, { "cf-mitigated": "challenge" }, body).length).toBeGreaterThan(0);
+  });
 });

@@ -68,34 +68,79 @@ export async function safeFetch(
   const original = current.toString();
   let redirected = false;
   const setCookies: string[] = [];
+  let lastRedirect: {
+    url: string;
+    status: number;
+    headers: Record<string, string>;
+    body: string;
+    bytes: number;
+  } | null = null;
+
+  const finish = (
+    url: string,
+    status: number,
+    headers: Record<string, string>,
+    responseBody: string,
+    bytes: number,
+    didRedirect: boolean,
+  ): SafeFetchResult => ({
+    url: original,
+    finalUrl: url,
+    status,
+    headers,
+    body: responseBody,
+    bytes,
+    redirected: didRedirect,
+    latencyMs: Date.now() - started,
+    setCookies,
+  });
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const remaining = timeoutMs - (Date.now() - started);
     if (remaining <= 0) {
+      if (lastRedirect) {
+        return finish(lastRedirect.url, lastRedirect.status, lastRedirect.headers, lastRedirect.body, lastRedirect.bytes, true);
+      }
       throw new Error("Request timed out.");
     }
 
-    const response = await requestOnce(current, {
-      method,
-      timeoutMs: remaining,
-      maxBytes,
-      accept: options.accept,
-      headers: options.headers,
-      body: method === "POST" ? body : undefined,
-      truncate: options.truncate,
-    });
+    let response: RawResponse;
+    try {
+      response = await requestOnce(current, {
+        method,
+        timeoutMs: remaining,
+        maxBytes,
+        accept: options.accept,
+        headers: options.headers,
+        body: method === "POST" ? body : undefined,
+        truncate: options.truncate,
+      });
+    } catch (error) {
+      if (lastRedirect) {
+        return finish(lastRedirect.url, lastRedirect.status, lastRedirect.headers, lastRedirect.body, lastRedirect.bytes, true);
+      }
+      throw error;
+    }
     setCookies.push(...response.setCookies);
 
     if (isRedirectStatus(response.status)) {
+      lastRedirect = {
+        url: current.toString(),
+        status: response.status,
+        headers: response.headers,
+        body: response.body,
+        bytes: response.bytes,
+      };
       const location = response.headers.location;
-      if (!location) {
-        throw new Error("Redirect response missing Location header.");
+      if (!location || hop === maxRedirects) {
+        return finish(current.toString(), response.status, response.headers, response.body, response.bytes, redirected);
       }
-      if (hop === maxRedirects) {
-        throw new SsrfError("Too many redirects.");
+      try {
+        const next = new URL(location, current);
+        current = await assertSafeUrl(next);
+      } catch {
+        return finish(current.toString(), response.status, response.headers, response.body, response.bytes, redirected);
       }
-      const next = new URL(location, current);
-      current = await assertSafeUrl(next);
       redirected = true;
       if (response.status !== 307 && response.status !== 308) {
         method = "GET";
@@ -104,19 +149,12 @@ export async function safeFetch(
       continue;
     }
 
-    return {
-      url: original,
-      finalUrl: current.toString(),
-      status: response.status,
-      headers: response.headers,
-      body: response.body,
-      bytes: response.bytes,
-      redirected,
-      latencyMs: Date.now() - started,
-      setCookies,
-    };
+    return finish(current.toString(), response.status, response.headers, response.body, response.bytes, redirected);
   }
 
+  if (lastRedirect) {
+    return finish(lastRedirect.url, lastRedirect.status, lastRedirect.headers, lastRedirect.body, lastRedirect.bytes, true);
+  }
   throw new SsrfError("Too many redirects.");
 }
 

@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // AgentX talks to Firestore only through the Admin SDK on the server.
+    // Direct client access is denied for every collection.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

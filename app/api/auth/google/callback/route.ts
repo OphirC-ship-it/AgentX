@@ -53,6 +53,17 @@ export async function GET(request: Request) {
     });
     headers.append("Set-Cookie", sessionCookieHeader(createSessionToken(profile)));
     headers.append("Set-Cookie", clearOAuthCookie());
+    try {
+      const { upsertUser } = await import("@/lib/account-store");
+      await upsertUser({
+        id: profile.sub,
+        email: profile.email,
+        name: profile.name,
+        picture: profile.picture,
+      });
+    } catch {
+      // Account persistence is best-effort at sign-in; the session cookie still works.
+    }
     return new Response(null, { status: 302, headers });
   } catch {
     return fail("google_failed");

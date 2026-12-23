@@ -184,8 +184,8 @@ export function buildMethodology(lang: ReportLang, scan?: ReportScan | null): Me
         title: he ? "סטטוס, challenge וזיהוי ספק" : "Status, challenge, and vendor fingerprint",
         lines: [
           he
-            ? `Challenge נרשם כשמופיע אחד מאלה: HTTP ${CHALLENGE_HTTP_STATUSES.join(", ")}, הכותרת cf-mitigated: challenge, כותרת דף עם captcha / verify you are human / bot detection, או דף ביניים קצר עם דפוס מוכר. דף נחשב קצר כשאורכו מתחת ל-20,000 תווים, או כשהכותרת עצמה נראית כמו דף חסימה.`
-            : `A challenge is recorded for HTTP ${CHALLENGE_HTTP_STATUSES.join(", ")}, the header cf-mitigated: challenge, a page title with captcha / verify you are human / bot detection, or a short interstitial with a known pattern. A page counts as short when the body is under 20,000 characters, or when the title itself looks like a block page.`,
+            ? `Challenge נרשם רק כשיש סימן אמיתי לדף ביניים: הכותרת cf-mitigated: challenge, כותרת דף עם captcha / verify you are human / bot detection, או דף ביניים קצר עם דפוס מוכר. חסימת HTTP ${CHALLENGE_HTTP_STATUSES.join(", ")} בלי הסימנים האלה נרשמת כחסימה, לא כ-challenge. דף נחשב קצר כשאורכו מתחת ל-20,000 תווים, או כשהכותרת עצמה נראית כמו דף חסימה.`
+            : `A challenge is recorded only with real interstitial evidence: the header cf-mitigated: challenge, a page title with captcha / verify you are human / bot detection, or a short interstitial with a known pattern. A plain HTTP ${CHALLENGE_HTTP_STATUSES.join(", ")} block without those signs is recorded as a block, not a challenge. A page counts as short when the body is under 20,000 characters, or when the title itself looks like a block page.`,
           he
             ? `דפוסי דף ביניים: ${CHALLENGE_PATTERNS.map((pattern) => pattern.source).join(" · ")}.`
             : `Interstitial patterns: ${CHALLENGE_PATTERNS.map((pattern) => pattern.source).join(" · ")}.`,

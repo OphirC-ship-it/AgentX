@@ -28,6 +28,18 @@ export async function POST(request: Request) {
     returnTo = safeReturnTo(typeof form?.get("returnTo") === "string" ? String(form.get("returnTo")) : "/");
   }
 
+  try {
+    const { upsertUser } = await import("@/lib/account-store");
+    await upsertUser({
+      id: "demo-user",
+      email: "demo@agentx.local",
+      name: "Demo User",
+      picture: null,
+    });
+  } catch {
+    // Demo sign-in still works if account storage is unavailable.
+  }
+
   return new Response(JSON.stringify({ ok: true, returnTo }), {
     status: 200,
     headers: {

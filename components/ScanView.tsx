@@ -13,6 +13,7 @@ import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { CavemanReport } from "@/components/CavemanReport";
 import { ExecutiveReport } from "@/components/ExecutiveReport";
 import { ModeToggle } from "@/components/ModeToggle";
+import { LogFollowup } from "@/components/LogFollowup";
 import { hostnameOf } from "@/lib/audit-report";
 import { cavemanCopy } from "@/lib/caveman-report";
 import { cacheScan, readCachedScan } from "@/lib/scan-cache";
@@ -254,6 +255,7 @@ export function ScanView({ id }: { id: string }) {
           ) : (
             <ExecutiveReport scan={scan} lang={lang} />
           )}
+          <LogFollowup scanId={scan.id} url={scan.url} locked={locked} lang={lang} />
           {locked && mode === "agent" ? (
             <section className="glass-panel p-6">
               <h2 className="text-xl font-semibold tracking-tight">Unlock the IT evidence pack</h2>

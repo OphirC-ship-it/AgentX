@@ -1,0 +1,257 @@
+{
+  "id": "87afec14-8f83-4e3c-b545-14210cdb8532",
+  "url": "https://saloona.co.il/",
+  "createdAt": "2026-12-23T19:45:53.988Z",
+  "overallScore": 76,
+  "agents": [
+    {
+      "id": "gptbot",
+      "name": "GPTBot",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "oai-searchbot",
+      "name": "OAI-SearchBot",
+      "status": "Partial",
+      "observedHttp": {
+        "status": 403,
+        "blocked": true,
+        "challenge": true,
+        "bytes": 4559,
+        "matchesBaseline": false
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "chatgpt-user",
+      "name": "ChatGPT-User",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "claudebot",
+      "name": "ClaudeBot",
+      "status": "Partial",
+      "observedHttp": {
+        "status": 403,
+        "blocked": true,
+        "challenge": true,
+        "bytes": 4562,
+        "matchesBaseline": false
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "claude-user",
+      "name": "Claude-User",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "claude-agent",
+      "name": "Claude-Agent",
+      "status": "Partial",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "perplexitybot",
+      "name": "PerplexityBot",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "google-extended",
+      "name": "Google-Extended",
+      "status": "Works",
+      "observedHttp": null,
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "claude-searchbot",
+      "name": "Claude-SearchBot",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "googlebot",
+      "name": "Googlebot",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "bingbot",
+      "name": "Bingbot",
+      "status": "Partial",
+      "observedHttp": {
+        "status": 403,
+        "blocked": true,
+        "challenge": true,
+        "bytes": 4562,
+        "matchesBaseline": false
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "applebot",
+      "name": "Applebot",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "ccbot",
+      "name": "CCBot",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "meta-externalagent",
+      "name": "Meta-ExternalAgent",
+      "status": "Partial",
+      "observedHttp": {
+        "status": 0,
+        "blocked": true,
+        "challenge": false,
+        "bytes": 0,
+        "matchesBaseline": false
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "bytespider",
+      "name": "Bytespider",
+      "status": "Works",
+      "observedHttp": null,
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "perplexity-user",
+      "name": "Perplexity-User",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "google-agent",
+      "name": "Google-Agent",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "meta-externalfetcher",
+      "name": "Meta-ExternalFetcher",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "mistralai-user",
+      "name": "MistralAI-User",
+      "status": "Works",
+      "observedHttp": {
+        "status": 200,
+        "blocked": false,
+        "challenge": false,
+        "bytes": 164869,
+        "matchesBaseline": true
+      },
+      "declaredPolicy": "Allowed"
+    },
+    {
+      "id": "grok",
+      "name": "Grok / xAI",
+      "status": "Partial",
+      "observedHttp": null,
+      "declaredPolicy": "Unspecified"
+    },
+    {
+      "id": "headless-browser",
+      "name": "Headless Browser Agent",
+      "status": "Partial",
+      "observedHttp": null,
+      "declaredPolicy": "Allowed"
+    }
+  ]
+}
