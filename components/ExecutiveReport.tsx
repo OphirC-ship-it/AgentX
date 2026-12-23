@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { WhoVisited } from "@/components/WhoVisited";
+import { ReadinessHero } from "@/components/ReadinessHero";
+import { MuseReadyCard } from "@/components/MuseReadyCard";
 import { E2EPanel } from "@/components/E2EPanel";
 import { MissionBox } from "@/components/MissionBox";
 import { ResultCard, VerdictBadge } from "@/components/ResultCard";
@@ -118,6 +120,12 @@ export function ExecutiveReport({ scan, lang = "en" }: { scan: ReportScan; lang?
         </div>
 
         {auditExecutive ? <AuditDepthStrip strip={auditExecutive.strip} /> : null}
+
+        <ReadinessHero scan={scan} lang={lang} variant="agent" />
+
+        <div className="mt-6">
+          <MuseReadyCard scan={scan} lang={lang} variant="agent" />
+        </div>
 
         <div className="mt-8">
           <WhoVisited scan={scan} lang={lang} variant="agent" />

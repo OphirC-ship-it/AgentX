@@ -139,6 +139,14 @@ function toTeaserFields(scan: ScanRecord & { locked: false }): TeaserScan {
     reliabilitySummary: scan.reliability?.executiveSummary ?? scan.signals?.reliability?.executiveSummary ?? null,
     markdownOrMcpDetected: Boolean(scan.reliability?.markdownOrMcpDetected ?? scan.signals?.reliability?.markdownOrMcpDetected),
     auditDepth: scan.auditDepth ? { strip: scan.auditDepth.strip, pillars: scan.auditDepth.pillars } : null,
+    getInScore: scan.getInScore,
+    actionScore: scan.actionScore,
+    readiness: scan.readiness ?? null,
+    museReady: scan.museReady ?? null,
+    instinctProbe: scan.instinctProbe ?? null,
+    visitors: scan.visitors ?? null,
+    actionability: scan.actionability ?? null,
+    journey: scan.journey ?? null,
     locked: true,
   };
 }

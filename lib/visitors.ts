@@ -4,6 +4,7 @@ import type { ReportLang } from "@/lib/report-mode";
 import type {
   AgentReport,
   CloudflareReport,
+  InstinctProbe,
   ObservedHttp,
   RobotsDecision,
   ScanRecord,
@@ -67,6 +68,7 @@ type VisitorSource = {
   robotsText: string | null;
   cloudflare: CloudflareReport | null;
   agents: Array<Pick<AgentReport, "id" | "name" | "status"> & { observedHttp?: ObservedHttp | null }>;
+  instinct?: InstinctProbe | null;
   includeTech: boolean;
 };
 
@@ -88,6 +90,7 @@ export function buildVisitorReport(input: {
   cloudflare?: CloudflareReport | null;
   agents?: Array<Pick<AgentReport, "id" | "name" | "status"> & { observedHttp?: ObservedHttp | null }>;
   reliability?: ScanRecord["reliability"];
+  instinct?: InstinctProbe | null;
   includeTech: boolean;
   lang: ReportLang;
 }): VisitorReport {
@@ -115,6 +118,7 @@ export function buildVisitorReport(input: {
       robotsText: input.robotsText ?? null,
       cloudflare: input.cloudflare ?? null,
       agents: input.agents ?? [],
+      instinct: input.instinct ?? null,
       includeTech: input.includeTech,
     }, input.lang),
   };
@@ -137,6 +141,7 @@ export function visitorsFromScan(
     cloudflare: scan.cloudflare ?? null,
     agents: scan.agents,
     reliability: full?.reliability ?? full?.signals?.reliability ?? null,
+    instinct: scan.instinctProbe ?? null,
     includeTech: !scan.locked,
     lang,
   });
@@ -212,14 +217,7 @@ function visitorCards(source: VisitorSource, lang: ReportLang): VisitorCard[] {
       personalId: "dots",
       robotsHint: null,
     }),
-    proxyCard("instinct", "Instinct", "Cloudflare", "In", source, lang, {
-      noteHe: "נבדק דרך פרופיל דפדפן רגיל, כי ל-Instinct אין זהות מתועדת.",
-      noteEn: "Checked through a regular browser profile, because Instinct has no documented identity.",
-      checkedVia: "generic browser profile",
-      identitySource: "Cloudflare lists Instinct as Coming soon and publishes no user agent.",
-      personalId: "instinct",
-      robotsHint: null,
-    }),
+    instinctCard(source, lang),
   ];
 
   const alsoIds = [
@@ -398,6 +396,51 @@ function identityCard(id: string, source: VisitorSource, lang: ReportLang): Visi
   });
 }
 
+function instinctCard(source: VisitorSource, lang: ReportLang): VisitorCard {
+  const probe = source.instinct;
+  const blocked = Boolean(probe?.ran && (probe.challenge || probe.blocked));
+  const mood: VisitorMood = !probe?.ran ? "confused" : blocked ? "blocked" : "love";
+  const resultHe = !probe?.ran
+    ? "בדיקת הדפדפן לא רצה הפעם."
+    : blocked
+      ? "ההגנות עצרו אותו במסך בדיקה או בחסימה."
+      : "ההגנות לא עצרו אותו, והוא ראה את הדף.";
+  const resultEn = !probe?.ran
+    ? "The browser check did not run this time."
+    : blocked
+      ? "Your defenses stopped it with a challenge or a block."
+      : "Your defenses did not stop it, and it saw the page.";
+  const leadHe = "אינסטינקט נכנס כמו לקוח רגיל. השאלה היא אם ההגנות שלך עוצרות אותו";
+  const leadEn = "Instinct comes in like a regular customer. The question is whether your defenses stop it.";
+  return {
+    id: "instinct",
+    name: "Instinct",
+    vendor: "Spear Street Technology",
+    mark: "In",
+    group: "leading",
+    mood,
+    face: FACE[mood],
+    sentence: lang === "he" ? `${leadHe}. ${resultHe}` : `${leadEn} ${resultEn}`,
+    sameAsHuman: !probe?.ran ? "unknown" : blocked ? "no" : "yes",
+    sameAsHumanLabel: sameLabel(!probe?.ran ? "unknown" : blocked ? "no" : "yes", lang),
+    identityNote: lang === "he" ? "אין לו שם בקשה משלו. הוא מגיע כמו דפדפן רגיל." : "It publishes no request name of its own. It arrives like an ordinary browser.",
+    tech: source.includeTech
+      ? {
+          checkedVia: "Headless Chromium, Linux desktop Chrome user agent, 800×600 window, page-to-page navigation",
+          userAgentSent: probe?.userAgent ?? null,
+          robotsToken: null,
+          robotsAllowed: null,
+          robotsRule: null,
+          httpStatus: probe?.status ?? null,
+          challenge: probe ? probe.challenge : null,
+          cloudflareDetected: Boolean(source.cloudflare?.detected),
+          cloudflareNote: personalStatus(source, "instinct"),
+          identitySource: "https://airglow.so/agents/instinct and https://fingerprint.com/blog/how-to-detect-instinct-ai-agent/",
+        }
+      : null,
+  };
+}
+
 function proxyCard(
   id: string,
   name: string,
@@ -525,6 +568,21 @@ function finishCard(input: {
   };
 }
 
+function instinctSentence(card: VisitorCard, lang: ReportLang): string {
+  const blocked = card.mood === "blocked";
+  const unknown = card.sameAsHuman === "unknown";
+  if (lang === "he") {
+    const result = unknown ? "בדיקת הדפדפן לא רצה הפעם." : blocked ? "ההגנות עצרו אותו במסך בדיקה או בחסימה." : "ההגנות לא עצרו אותו, והוא ראה את הדף.";
+    return `אינסטינקט נכנס כמו לקוח רגיל. השאלה היא אם ההגנות שלך עוצרות אותו. ${result}`;
+  }
+  const result = unknown
+    ? "The browser check did not run this time."
+    : blocked
+      ? "Your defenses stopped it with a challenge or a block."
+      : "Your defenses did not stop it, and it saw the page.";
+  return `Instinct comes in like a regular customer. The question is whether your defenses stop it. ${result}`;
+}
+
 function sentenceFor(name: string, mood: VisitorMood, lang: ReportLang): string {
   const spoken = spokenName(name, lang);
   if (lang === "he") {
@@ -624,8 +682,8 @@ function identityNoteFor(id: string, lang: ReportLang): string | null {
       en: "Checked through a regular browser profile, because OpenAI publishes no separate Dots identity.",
     },
     instinct: {
-      he: "נבדק דרך פרופיל דפדפן רגיל, כי ל-Instinct אין זהות מתועדת.",
-      en: "Checked through a regular browser profile, because Instinct has no documented identity.",
+      he: "אין לו שם בקשה משלו. הוא מגיע כמו דפדפן רגיל.",
+      en: "It publishes no request name of its own. It arrives like an ordinary browser.",
     },
     "google-extended": {
       he: "נבדק דרך המנוע של Googlebot. ל-Google-Extended אין מחרוזת בקשה נפרדת.",
@@ -655,7 +713,7 @@ function localizeStored(report: VisitorReport, lang: ReportLang, includeTech: bo
     cards: report.cards.map((card) => ({
       ...card,
       face: FACE[card.mood],
-      sentence: sentenceFor(card.name, card.mood, lang),
+      sentence: card.id === "instinct" ? instinctSentence(card, lang) : sentenceFor(card.name, card.mood, lang),
       sameAsHumanLabel: sameLabel(card.sameAsHuman, lang),
       identityNote: identityNoteFor(card.id, lang) ?? card.identityNote,
       tech: includeTech ? card.tech : null,

@@ -124,8 +124,35 @@ export function analyzeHtml(html: string): HtmlSignals {
     imagesMissingAlt,
     unlabeledControls,
     openApiHints: [...new Set(openApiHints)].slice(0, 8),
+    apiDocHints: collectApiDocHints($),
+    bookingLinks: collectBookingLinks($),
+    webMcp: /webmcp|modelContext|navigator\.modelContext/i.test(html),
     actionability,
   };
+}
+
+function collectApiDocHints($: cheerio.CheerioAPI): string[] {
+  const hints: string[] = [];
+  $("a[href]").each((_, el) => {
+    const href = ($(el).attr("href") || "").trim();
+    const text = $(el).text().replace(/\s+/g, " ").trim();
+    if (/\/(api|docs|developers|developer)(\/|$|\?)/i.test(href) || /\b(api docs|developer docs|openapi)\b/i.test(text)) {
+      hints.push(href || text);
+    }
+  });
+  return [...new Set(hints)].slice(0, 8);
+}
+
+function collectBookingLinks($: cheerio.CheerioAPI): string[] {
+  const links: string[] = [];
+  $("a[href]").each((_, el) => {
+    const href = ($(el).attr("href") || "").trim();
+    const text = $(el).text().replace(/\s+/g, " ").trim();
+    if (/book|booking|reserve|appointment|schedule|test[\s-]?drive|נסיעת מבחן|קבע|הזמן תור/i.test(`${href} ${text}`)) {
+      links.push(text || href);
+    }
+  });
+  return [...new Set(links)].slice(0, 8);
 }
 
 export function detectActionability($: cheerio.CheerioAPI): ActionabilitySignals {
@@ -193,12 +220,13 @@ function collectJsonLdTypes(value: unknown, out: string[]): void {
   }
 }
 
-export function analyzeLlmsTxt(body: string): { structured: boolean; hasTitle: boolean; linkCount: number } {
+export function analyzeLlmsTxt(body: string): { structured: boolean; hasTitle: boolean; linkCount: number; actionHints: boolean } {
   const hasTitle = /^\s*#\s+\S+/m.test(body);
   const linkCount = (body.match(/\[[^\]]+\]\([^)]+\)/g) || []).length;
   const hasSection = /^\s*##\s+\S+/m.test(body);
   const structured = hasTitle && (linkCount > 0 || hasSection || body.includes(">"));
-  return { structured, hasTitle, linkCount };
+  const actionHints = /\b(book|buy|order|contact|schedule|checkout|api|mcp|openapi|action)\b/i.test(body);
+  return { structured, hasTitle, linkCount, actionHints };
 }
 
 export function looksLikeJson(body: string): boolean {

@@ -137,10 +137,14 @@ function drawCover(cursor: Cursor, scan: ScanRecord, art: PDFImage | null) {
   roundRect(cursor.page, MARGIN, 54, PAGE_W - MARGIN * 2, 178, 16, CARD, LINE);
   text(cursor, "TARGET DOMAIN", MARGIN + 18, 72, 7, cursor.fonts.semibold, CYAN, 220);
   text(cursor, cursor.domain, MARGIN + 18, 92, 18, cursor.fonts.bold, TEXT, 230);
-  wrapText(cursor, verdict, MARGIN + 18, 116, 228, 10, cursor.fonts.regular, MUTED, 13, 4);
+  wrapText(cursor, scan.readiness?.oneLinerEn || verdict, MARGIN + 18, 116, 228, 10, cursor.fonts.regular, MUTED, 13, 4);
   text(cursor, `SCAN  ${cursor.date}   ·   ${scan.latencyMs} MS`, MARGIN + 18, 206, 7.5, cursor.fonts.mono, DIM, 228);
 
-  drawGauge(cursor, 318, 143, score, tier, tierColor);
+  const getIn = Math.max(0, Math.min(100, Math.round(scan.getInScore ?? scan.readiness?.getIn ?? score)));
+  const action = Math.max(0, Math.min(100, Math.round(scan.actionScore ?? scan.readiness?.action ?? score)));
+  drawGauge(cursor, 300, 128, getIn, "GET IN", getIn >= 70 ? EMERALD : getIn >= 50 ? AMBER : ROSE);
+  text(cursor, `DO THINGS  ${action}`, 268, 214, 8, cursor.fonts.semibold, TEXT, 90);
+  text(cursor, `COMBINED  ${score}  ${tier}`, 268, 226, 7, cursor.fonts.regular, tierColor, 120);
   drawHeroArt(cursor, art);
 
   const tiles = [
@@ -320,6 +324,15 @@ function drawParityJourneyActions(cursor: Cursor, scan: ScanRecord) {
       }
     });
     cursor.y += 82;
+  }
+
+  if (scan.museReady) {
+    ensure(cursor, 78);
+    roundRect(cursor.page, MARGIN, cursor.y, PAGE_W - MARGIN * 2, 70, 12, CARD, LINE);
+    text(cursor, "READY FOR MUSE", MARGIN + 14, cursor.y + 16, 8, cursor.fonts.semibold, CYAN, 200);
+    wrapText(cursor, scan.museReady.verdict, MARGIN + 14, cursor.y + 32, PAGE_W - MARGIN * 2 - 28, 8, cursor.fonts.regular, TEXT, 10, 2);
+    wrapText(cursor, scan.museReady.shortInstruction, MARGIN + 14, cursor.y + 54, PAGE_W - MARGIN * 2 - 28, 7.5, cursor.fonts.regular, MUTED, 10, 1);
+    cursor.y += 80;
   }
 
   text(cursor, "PRIORITY ACTION PLAN", MARGIN, cursor.y, 8, cursor.fonts.semibold, CYAN, 420);

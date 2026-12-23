@@ -3,7 +3,7 @@ import { classifySearchForAgents, detectSearchAdvertisement, observeCloudflare }
 import { allPolicyUserAgents } from "@/lib/cloudflare-policies";
 import { analyzeHtml, analyzeLlmsTxt, detectChallenge, looksLikeJson, looksLikeOpenApi } from "@/lib/html";
 import { evaluateRobots, parseRobots } from "@/lib/robots";
-import { headerValue, safeFetchOptional, type SafeFetchResult } from "@/lib/safe-fetch";
+import { headerValue, safeFetch, safeFetchOptional, type SafeFetchResult } from "@/lib/safe-fetch";
 import { scoreSignals } from "@/lib/scoring";
 import { declaredPolicyFor } from "@/lib/declared-policy";
 import { attachParityToProbes, buildReliabilityReport } from "@/lib/reliability";
@@ -21,6 +21,10 @@ import { SsrfError, normalizeTargetUrl } from "@/lib/ssrf";
 import { apexWwwHostname, buildScanDiagnostics } from "@/lib/deep-diagnostics";
 import { auditTlsPool } from "@/lib/tls-diagnostics";
 import { emulateBrowsingJourney } from "@/lib/agent-browser";
+import { findLeadUrl, runBrowserVisits, MOBILE_SAFARI_UA } from "@/lib/browser-visit";
+import { buildMuseReadyReport, detectMuseVendor, type MusePageResult, type MuseProfileResult } from "@/lib/muse-ready";
+import { BROWSER_ACCEPT, BROWSER_HEADERS } from "@/lib/ua-identities";
+import dns from "node:dns/promises";
 import type {
   DiscoverySignals,
   HtmlSignals,
@@ -59,6 +63,12 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
   try {
     const origin = url.origin;
     const homepage = await fetchBrowserBaseline(url.toString());
+    const leadUrl = homepage.body ? findLeadUrl(homepage.body, homepage.finalUrl || url.toString()) : null;
+    const browserVisitsPromise = runBrowserVisits({ url: homepage.finalUrl || url.toString(), leadUrl });
+    const mobilePromise = fetchProfile(homepage.finalUrl || url.toString(), MOBILE_SAFARI_UA);
+    const mobileLeadPromise = leadUrl ? fetchProfile(leadUrl, MOBILE_SAFARI_UA) : Promise.resolve(null);
+    const desktopLeadPromise = leadUrl ? fetchProfile(leadUrl, null) : Promise.resolve(null);
+    const cnamePromise = lookupCname(url.hostname);
 
     const baselineChallenge = detectChallenge(homepage.status, homepage.headers, homepage.body);
     const probePromise = runLiveUaProbes(url.toString(), {
@@ -175,7 +185,32 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
     });
     signals.probes = attachParityToProbes(signals.probes ?? {}, reliability);
     signals.reliability = reliability;
-    const scored = scoreSignals(signals);
+    const [browserVisits, mobileHome, mobileLead, desktopLead, cname] = await Promise.all([
+      browserVisitsPromise,
+      mobilePromise,
+      mobileLeadPromise,
+      desktopLeadPromise,
+      cnamePromise,
+    ]);
+    const detection = detectMuseVendor({
+      headers: homepage.headers,
+      cookies: homepage.setCookies ?? [],
+      body: homepage.body,
+      cname,
+      server: homepage.headers.server ?? null,
+    });
+    const desktopHome = pageFromFetch(homepage.finalUrl || url.toString(), homepage.status, homepage.headers, homepage.body);
+    const profiles: MuseProfileResult[] = [
+      { id: "desktop-chrome", label: "Desktop Chrome", homepage: desktopHome, lead: desktopLead },
+      { id: "mobile-safari", label: "Mobile Safari", homepage: mobileHome, lead: mobileLead },
+      browserVisits.headless,
+    ];
+    const museReady = buildMuseReadyReport({ detection, profiles, leadUrl, lang: "en" });
+    const scored = scoreSignals(signals, {
+      journey,
+      muse: museReady,
+      markdownServed: Boolean(reliability.discovery.markdownNegotiation.servedMarkdown),
+    });
     const diagnostics = await finishDiagnostics(url.toString(), tlsAudit, signals);
     const highlights = [...scored.highlights];
     if (diagnostics.tlsPool?.diagnosis) {
@@ -191,6 +226,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       cloudflare: scored.cloudflare,
       agents: scored.agents,
       reliability,
+      instinct: browserVisits.instinct,
       includeTech: true,
       lang: "en",
     });
@@ -203,6 +239,11 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       error: null,
       diagnostics,
       overallScore: scored.overallScore,
+      getInScore: scored.getInScore,
+      actionScore: scored.actionScore,
+      readiness: scored.readiness,
+      museReady,
+      instinctProbe: browserVisits.instinct,
       subScores: scored.subScores,
       highlights,
       agents: scored.agents,
@@ -379,7 +420,7 @@ function toLlmsSignals(
   llmsFullRes: Awaited<ReturnType<typeof safeFetchOptional>>,
 ): LlmsSignals {
   const llmsPresent = Boolean(llmsRes && llmsRes.status >= 200 && llmsRes.status < 300 && llmsRes.body.trim());
-  const structure = llmsPresent && llmsRes ? analyzeLlmsTxt(llmsRes.body) : { structured: false, hasTitle: false, linkCount: 0 };
+  const structure = llmsPresent && llmsRes ? analyzeLlmsTxt(llmsRes.body) : { structured: false, hasTitle: false, linkCount: 0, actionHints: false };
   return {
     llmsTxt: {
       present: llmsPresent,
@@ -388,6 +429,7 @@ function toLlmsSignals(
       hasTitle: structure.hasTitle,
       linkCount: structure.linkCount,
       bytes: llmsRes?.bytes ?? 0,
+      actionHints: structure.actionHints,
     },
     llmsFullTxt: {
       present: Boolean(llmsFullRes && llmsFullRes.status >= 200 && llmsFullRes.status < 300 && llmsFullRes.body.trim()),
@@ -458,4 +500,45 @@ function openApiHit(result: Awaited<ReturnType<typeof safeFetchOptional>>): Well
     validJson: result ? looksLikeJson(result.body) : false,
     bytes: result?.bytes ?? 0,
   };
+}
+
+async function fetchProfile(url: string, userAgent: string | null): Promise<MusePageResult | null> {
+  try {
+    const response = await safeFetch(url, {
+      timeoutMs: 8000,
+      maxBytes: 1_500_000,
+      accept: BROWSER_ACCEPT,
+      headers: userAgent ? { ...BROWSER_HEADERS, "User-Agent": userAgent } : BROWSER_HEADERS,
+    });
+    return pageFromFetch(response.finalUrl || url, response.status, response.headers, response.body);
+  } catch {
+    return {
+      url,
+      status: 0,
+      challenge: false,
+      blocked: true,
+      reasons: ["The profile request did not finish."],
+    };
+  }
+}
+
+function pageFromFetch(url: string, status: number, headers: Record<string, string>, body: string): MusePageResult {
+  const reasons = detectChallenge(status, headers, body);
+  const challenge = reasons.length > 0;
+  return {
+    url,
+    status,
+    challenge,
+    blocked: challenge || status >= 400 || status === 0,
+    reasons,
+  };
+}
+
+async function lookupCname(hostname: string): Promise<string | null> {
+  try {
+    const records = await dns.resolveCname(hostname);
+    return records[0] ?? null;
+  } catch {
+    return null;
+  }
 }

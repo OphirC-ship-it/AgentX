@@ -87,7 +87,9 @@ function baseSignals(overrides: Partial<ScanSignals> = {}): ScanSignals {
 describe("scoring engine", () => {
   it("scores an open, readable site highly", () => {
     const result = scoreSignals(baseSignals());
-    expect(result.overallScore).toBeGreaterThanOrEqual(70);
+    expect(result.getInScore).toBeGreaterThanOrEqual(70);
+    expect(result.actionScore).toBeLessThan(result.getInScore);
+    expect(result.overallScore).toBe(Math.round((result.getInScore + result.actionScore) / 2));
     expect(result.subScores.access).toBeGreaterThan(70);
     expect(result.agents.find((agent) => agent.id === "gptbot")?.status).toBe("Works");
   });

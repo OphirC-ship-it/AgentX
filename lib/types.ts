@@ -149,6 +149,18 @@ export type UaProbeResult = {
   similarityPct?: number | null;
 };
 
+export type InstinctProbe = {
+  ran: boolean;
+  userAgent: string | null;
+  viewport: { width: number; height: number };
+  pages: string[];
+  status: number | null;
+  challenge: boolean;
+  blocked: boolean;
+  reasons: string[];
+  note: string;
+};
+
 export type ActionabilitySignals = {
   formCount: number;
   inputCount: number;
@@ -233,6 +245,9 @@ export type HtmlSignals = {
   imagesMissingAlt: number;
   unlabeledControls: number;
   openApiHints: string[];
+  apiDocHints?: string[];
+  bookingLinks?: string[];
+  webMcp?: boolean;
   actionability: ActionabilitySignals;
 };
 
@@ -242,9 +257,10 @@ export type LlmsSignals = {
     status: number | null;
     structured: boolean;
     hasTitle: boolean;
-    linkCount: number;
-    bytes: number;
-  };
+      linkCount: number;
+      bytes: number;
+      actionHints?: boolean;
+    };
   llmsFullTxt: {
     present: boolean;
     status: number | null;
@@ -533,6 +549,11 @@ export type ScanRecord = {
   diagnostics?: ScanDiagnostics | null;
   journey?: AgentJourney | null;
   overallScore: number;
+  getInScore?: number;
+  actionScore?: number;
+  readiness?: import("@/lib/readiness").ReadinessReport | null;
+  museReady?: import("@/lib/muse-ready").MuseReadyReport | null;
+  instinctProbe?: InstinctProbe | null;
   subScores: SubScores;
   highlights: string[];
   agents: AgentReport[];
@@ -565,6 +586,11 @@ export type TeaserScan = {
   errorDetails?: ScanErrorDetails | null;
   diagnosticsPreview?: DiagnosticsPreview | null;
   overallScore: number;
+  getInScore?: number;
+  actionScore?: number;
+  readiness?: import("@/lib/readiness").ReadinessReport | null;
+  museReady?: import("@/lib/muse-ready").MuseReadyReport | null;
+  instinctProbe?: InstinctProbe | null;
   subScores: SubScores;
   highlights: string[];
   agents: TeaserAgent[];

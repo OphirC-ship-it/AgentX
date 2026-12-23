@@ -222,6 +222,32 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     actions.push({ ...action, easeLabel: easeLabel(action.ease, lang) });
   };
 
+  const readiness = scanInput && "readiness" in scanInput ? scanInput.readiness : null;
+  const muse = scanInput && "museReady" in scanInput ? scanInput.museReady : null;
+  if (muse?.challengeSeen || muse?.profileMismatch) {
+    push({
+      id: "signed-door",
+      emoji: "🪪",
+      title: lang === "he" ? "לבקש מהצוות לאשר סוכנים חתומים" : "Ask the team to allow signed helpers",
+      why:
+        lang === "he"
+          ? "אם מסך בדיקה עוצר סוכן שנכנס כמו לקוח, הלקוח הולך למתחרה."
+          : "If a check stops a helper who arrives like a customer, the customer goes to a competitor.",
+      ease: "project",
+    });
+  }
+  if (readiness && readiness.action < 50) {
+    push({
+      id: "finish-job",
+      emoji: "🤝",
+      title: lang === "he" ? "לתת לסוכן דרך לסיים פעולה" : "Give the helper a way to finish the job",
+      why:
+        lang === "he"
+          ? "אין לסוכן דרך לקבוע נסיעת מבחן או להשאיר פנייה בלי טופס אנושי."
+          : "The helper has no way to book a test drive or leave a lead without a human form.",
+      ease: "medium",
+    });
+  }
   if (scan.status === "error" || scan.challenge) {
     push({
       id: "open-door",
@@ -392,6 +418,9 @@ export function buildCavemanTechBrief(scan: ScanRecord): string {
   return [
     `Technical brief for ${host}`,
     `Score: ${scan.overallScore}/100`,
+    `Agents can get in: ${scan.getInScore ?? scan.readiness?.getIn ?? scan.overallScore}/100`,
+    `Agents can get things done: ${scan.actionScore ?? scan.readiness?.action ?? "n/a"}/100`,
+    scan.readiness?.oneLinerEn ?? "",
     scan.url,
     "",
     ...stops.map((stop) => `${stop.title}: ${stop.status}`),

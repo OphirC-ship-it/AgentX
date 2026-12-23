@@ -5,6 +5,7 @@ import {
   type ActionItem,
 } from "@/lib/audit-report";
 import { executiveAuditDepth } from "@/lib/audit-depth";
+import { museTechBrief } from "@/lib/muse-ready";
 import type { AgentJourney, DiagnosticsPreview, JourneyStep, ScanRecord } from "@/lib/types";
 
 export type BottomLine = {
@@ -167,8 +168,39 @@ export function buildSpotlightActions(scan: ScanRecord): SpotlightAction[] {
   const tickets = buildItTickets(scan);
   const items = [...plan.critical, ...plan.recommended].filter((item) => item.id !== "llms" && item.id !== "well-known-search");
   const actions: SpotlightAction[] = [];
+  const readiness = scan.readiness;
+  if (scan.museReady?.challengeSeen || scan.museReady?.profileMismatch) {
+    actions.push({
+      id: "muse-signed",
+      title: scan.museReady.shortInstruction,
+      impact: "High impact",
+      ticket: scan.museReady.playbook.steps[0] || scan.museReady.shortInstruction,
+    });
+  }
+  if (readiness && readiness.getIn < 60) {
+    actions.push({
+      id: "get-in",
+      title: "Let assistants open the public pages and see the same content a person sees",
+      impact: "High impact",
+      ticket: "Remove the challenge or block on the homepage and the first public pages.",
+    });
+  }
+  if (readiness && readiness.action < 50) {
+    const weak = readiness.checks.find((check) => check.score < 50);
+    actions.push({
+      id: "get-done",
+      title: weak?.id === "structured"
+        ? "Publish prices and products in a form an assistant can read"
+        : weak?.id === "interfaces"
+          ? "Give assistants a documented way to find offers or take an action"
+          : "Add a public way to call, book, or send a lead without a wall",
+      impact: "High impact",
+      ticket: weak?.found || "Close the action gap found in this scan.",
+    });
+  }
 
   for (const item of items) {
+    if (actions.length >= 3) break;
     const title = executiveActionTitle(item);
     if (!title || EXECUTIVE_JARGON.test(title) || actions.some((action) => action.title === title)) continue;
     const ticket = tickets.find((entry) => entry.id === item.id)?.ticket || title;
@@ -189,7 +221,7 @@ export function buildSpotlightActions(scan: ScanRecord): SpotlightAction[] {
       ticket: "No urgent IT ticket was generated from this scan.",
     });
   }
-  return actions;
+  return actions.slice(0, 3);
 }
 
 export function buildSafeToIgnore(scan: ScanRecord): string {
@@ -339,10 +371,15 @@ export function buildCopyItBrief(scan: ScanRecord): string {
   return [
     `IT brief for ${hostnameOf(scan.url)}`,
     `Score: ${scan.overallScore}/100`,
+    `Agents can get in: ${scan.getInScore ?? scan.readiness?.getIn ?? scan.overallScore}/100`,
+    `Agents can get things done: ${scan.actionScore ?? scan.readiness?.action ?? "n/a"}/100`,
+    scan.readiness?.oneLinerEn ?? "",
     buildExecutiveVerdict(scan),
     "",
     "What to do next:",
     ...actions.map((action, index) => `${index + 1}. ${action.title}`),
+    "",
+    scan.museReady ? museTechBrief(scan.museReady) : "",
     "",
     scan.url,
   ].join("\n");

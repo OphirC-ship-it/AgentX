@@ -5,6 +5,8 @@ import { declaredPolicyFor } from "@/lib/declared-policy";
 import { ACCESS_AGENT_TOKENS, TRAINING_AGENT_TOKENS } from "@/lib/ua-probe";
 import { toDiagnosticsPreview } from "@/lib/deep-diagnostics";
 import { publicVisitorReport } from "@/lib/visitors";
+import { buildReadiness, type ReadinessContext, type ReadinessReport } from "@/lib/readiness";
+import { localizeMuseReport } from "@/lib/muse-ready";
 import type {
   AgentReport,
   AgentStatus,
@@ -27,8 +29,11 @@ export function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-export function scoreSignals(signals: ScanSignals): {
+export function scoreSignals(signals: ScanSignals, context: ReadinessContext = {}): {
   overallScore: number;
+  getInScore: number;
+  actionScore: number;
+  readiness: ReadinessReport;
   subScores: SubScores;
   highlights: string[];
   agents: AgentReport[];
@@ -52,10 +57,23 @@ export function scoreSignals(signals: ScanSignals): {
     overallScore = Math.min(overallScore, 39);
   }
 
+  const readiness = buildReadiness(signals, overallScore, context);
+  overallScore = readiness.overall;
+
   const agents = AGENTS.map((agent) => buildAgentReport(agent.id, signals));
   const cloudflare = buildCloudflareReport(signals);
   const highlights = buildHighlights(signals, agents, overallScore, cloudflare);
-  return { overallScore, subScores, highlights, agents, cloudflare };
+  highlights.unshift(`Agents can get in: ${readiness.getIn}/100. Agents can get things done: ${readiness.action}/100.`);
+  return {
+    overallScore,
+    getInScore: readiness.getIn,
+    actionScore: readiness.action,
+    readiness,
+    subScores,
+    highlights: highlights.slice(0, 12),
+    agents,
+    cloudflare,
+  };
 }
 
 export function toTeaser(scan: ScanRecord): TeaserScan {
@@ -89,6 +107,13 @@ export function toTeaser(scan: ScanRecord): TeaserScan {
       ? { strip: scan.auditDepth.strip, pillars: scan.auditDepth.pillars }
       : null,
     visitors: scan.visitors ? publicVisitorReport(scan.visitors) : null,
+    getInScore: scan.getInScore ?? scan.readiness?.getIn ?? scan.overallScore,
+    actionScore: scan.actionScore ?? scan.readiness?.action,
+    readiness: scan.readiness ?? null,
+    museReady: scan.museReady ? localizeMuseReport(scan.museReady, "en") : null,
+    instinctProbe: scan.instinctProbe
+      ? { ...scan.instinctProbe, userAgent: null }
+      : null,
     locked: true,
   };
 }

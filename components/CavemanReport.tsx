@@ -4,6 +4,8 @@ import Image from "next/image";
 import { FormEvent, useMemo, useState } from "react";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { WhoVisited } from "@/components/WhoVisited";
+import { ReadinessHero } from "@/components/ReadinessHero";
+import { MuseReadyCard } from "@/components/MuseReadyCard";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import {
   buildCavemanActions,
@@ -21,6 +23,7 @@ import { cacheScan } from "@/lib/scan-cache";
 import { scanPath } from "@/lib/scan-path";
 import { SCAN_FETCH_INIT } from "@/lib/scan-view-load";
 import { visitorTechBrief, visitorsFromScan } from "@/lib/visitors";
+import { museTechBrief } from "@/lib/muse-ready";
 import type { ScanRecord, TeaserScan } from "@/lib/types";
 import Link from "next/link";
 
@@ -40,7 +43,6 @@ export function CavemanReport({
   onLangChange: (lang: ReportLang) => void;
 }) {
   const copy = cavemanCopy(lang);
-  const mood = moodFromScore(scan.overallScore, lang);
   const story = useMemo(() => visibleCavemanStory(scan, lang), [scan, lang]);
   const actions = useMemo(() => buildCavemanActions(scan, lang), [scan, lang]);
   const locked = scan.locked;
@@ -77,18 +79,9 @@ export function CavemanReport({
         </div>
       </section>
 
-      <section className="caveman-mood glass-panel p-6 text-center">
-        <p className="text-sm font-semibold text-[#22D3EE]">{copy.moodTitle}</p>
-        <div className="mt-4 flex items-center justify-center gap-4">
-          <span className="caveman-face" aria-hidden="true">
-            {mood.face}
-          </span>
-          <div className="text-start">
-            <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{mood.line}</p>
-            <p className="mt-2 text-sm text-[#94A3B8]">{mood.score}/100</p>
-          </div>
-        </div>
-      </section>
+      <ReadinessHero scan={scan} lang={lang} variant="caveman" />
+
+      <MuseReadyCard scan={scan} lang={lang} variant="caveman" />
 
       <WhoVisited scan={scan} lang={lang} variant="caveman" />
 
@@ -326,7 +319,11 @@ function TechExport({ scan, lang }: { scan: ScanRecord & { locked: false }; lang
           className="btn btn-ghost"
           type="button"
           onClick={() =>
-            void copyText(`${buildCavemanTechBrief(scan)}\n\nWho visited you\n${visitorTechBrief(visitorsFromScan(scan, "en"))}`)
+            void copyText(
+              `${buildCavemanTechBrief(scan)}\n\nWho visited you\n${visitorTechBrief(visitorsFromScan(scan, "en"))}${
+                scan.museReady ? `\n\n${museTechBrief(scan.museReady)}` : ""
+              }`,
+            )
           }
         >
           {copy.copyBrief}
