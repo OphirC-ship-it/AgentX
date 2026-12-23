@@ -3,6 +3,7 @@ import { clampScore } from "@/lib/result-score";
 import type { ReportLang } from "@/lib/report-mode";
 import type { MuseReadyReport } from "@/lib/muse-ready";
 import { visitorsFromScan, type VisitorCard, type VisitorMood } from "@/lib/visitors";
+import { cavemanHowWeTested } from "@/lib/methodology";
 import type {
   ActionabilitySignals,
   AgentJourney,
@@ -572,6 +573,8 @@ export function cavemanVisibleBlob(scan: ReportInput, lang: ReportLang): string 
     muse?.gotIn,
     muse?.next,
     ...visitorLines(scan, lang),
+    cavemanHowWeTested(lang).title,
+    ...cavemanHowWeTested(lang).lines,
     neighborSentence(scan, scan, lang),
   ]
     .filter(Boolean)

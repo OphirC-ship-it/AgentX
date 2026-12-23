@@ -1,6 +1,6 @@
 import { AGENTS } from "@/lib/agents";
 import { classifySearchForAgents, detectSearchAdvertisement, observeCloudflare } from "@/lib/cloudflare";
-import { allPolicyUserAgents } from "@/lib/cloudflare-policies";
+import { robotsTokensEvaluated } from "@/lib/robots-tokens";
 import { analyzeHtml, analyzeLlmsTxt, detectChallenge, looksLikeJson, looksLikeOpenApi } from "@/lib/html";
 import { evaluateRobots, parseRobots } from "@/lib/robots";
 import { headerValue, safeFetch, safeFetchOptional, type SafeFetchResult } from "@/lib/safe-fetch";
@@ -385,18 +385,7 @@ function toRobotsSignals(
   const present = Boolean(robotsRes && robotsRes.status >= 200 && robotsRes.status < 300 && robotsRes.body.trim());
   const parsed = present && robotsRes ? parseRobots(robotsRes.body) : { groups: [], sitemaps: [] };
   const agents: RobotsSignals["agents"] = {};
-  const userAgents = new Set<string>([
-    ...AGENTS.flatMap((agent) => agent.userAgents),
-    ...allPolicyUserAgents(),
-    "Claude-Agent",
-    "Googlebot",
-    "Google-Agent",
-    "meta-externalagent",
-    "meta-externalfetcher",
-    "Meta-ExternalAgent",
-    "Meta-ExternalFetcher",
-    "__usage_ai-training",
-  ]);
+  const userAgents = new Set<string>(robotsTokensEvaluated());
   for (const userAgent of userAgents) {
     agents[userAgent] = evaluateRobots(parsed, userAgent, "/");
   }

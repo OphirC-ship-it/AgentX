@@ -6,22 +6,14 @@ import type { MusePageResult, MuseProfileResult } from "@/lib/muse-ready";
 import type { InstinctProbe } from "@/lib/types";
 
 export type { InstinctProbe };
-
-export const INSTINCT_VIEWPORT = { width: 800, height: 600 } as const;
-export const MOBILE_SAFARI_UA =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+export { INSTINCT_VIEWPORT, LEAD_PATH_PATTERN, MOBILE_SAFARI_UA, MUSE_HEADLESS_VIEWPORT, linuxDesktopChromeUa } from "@/lib/browser-profile";
+import { INSTINCT_VIEWPORT, LEAD_PATH_PATTERN, MUSE_HEADLESS_VIEWPORT, linuxDesktopChromeUa } from "@/lib/browser-profile";
 
 export type BrowserVisitBundle = {
   instinct: InstinctProbe;
   headless: MuseProfileResult;
 };
 
-const LEAD_PATTERN = /cart|checkout|contact|book|booking|appointment|reserve|test[\s-]?drive|lead|צור.?קשר|עגלה|הזמן|קבע/i;
-
-export function linuxDesktopChromeUa(version: string): string {
-  const chrome = version.split(".")[0] || "131";
-  return `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome}.0.0.0 Safari/537.36`;
-}
 
 export function findLeadUrl(html: string, pageUrl: string): string | null {
   const hrefs = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
@@ -34,7 +26,7 @@ export function findLeadUrl(html: string, pageUrl: string): string | null {
   for (const match of hrefs) {
     const href = match[1] ?? "";
     const text = (match[2] ?? "").replace(/<[^>]+>/g, " ");
-    if (!LEAD_PATTERN.test(`${href} ${text}`)) continue;
+    if (!LEAD_PATH_PATTERN.test(`${href} ${text}`)) continue;
     try {
       const resolved = new URL(href, pageUrl);
       if (resolved.origin !== origin) continue;
@@ -146,7 +138,7 @@ async function visitHeadless(
   leadUrl: string | null,
 ): Promise<MuseProfileResult> {
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 720 },
+    viewport: MUSE_HEADLESS_VIEWPORT,
     locale: "en-US",
   });
   const page = await context.newPage();

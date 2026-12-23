@@ -5,6 +5,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { WhoVisited } from "@/components/WhoVisited";
 import { ReadinessHero } from "@/components/ReadinessHero";
+import { HowWeTested } from "@/components/HowWeTested";
 import { MuseReadyCard } from "@/components/MuseReadyCard";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import {
@@ -24,6 +25,7 @@ import { scanPath } from "@/lib/scan-path";
 import { SCAN_FETCH_INIT } from "@/lib/scan-view-load";
 import { visitorTechBrief, visitorsFromScan } from "@/lib/visitors";
 import { museTechBrief } from "@/lib/muse-ready";
+import { methodologyText } from "@/lib/methodology";
 import type { ScanRecord, TeaserScan } from "@/lib/types";
 import Link from "next/link";
 
@@ -80,6 +82,8 @@ export function CavemanReport({
       </section>
 
       <ReadinessHero scan={scan} lang={lang} variant="caveman" />
+
+      <HowWeTested scan={scan} lang={lang} variant="caveman" />
 
       <MuseReadyCard scan={scan} lang={lang} variant="caveman" />
 
@@ -373,7 +377,7 @@ function TechExport({
             void onCopy(
               `${buildCavemanTechBrief(scan)}\n\nWho visited you\n${visitorTechBrief(visitorsFromScan(scan, "en"))}${
                 scan.museReady ? `\n\n${museTechBrief(scan.museReady)}` : ""
-              }`,
+              }\n\n${methodologyText("en", scan)}`,
             )
           }
         >

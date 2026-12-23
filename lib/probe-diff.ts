@@ -19,7 +19,12 @@ export type ProbeResponse = {
   setCookies?: string[];
 };
 
-const WAF_MARKERS: Array<{ vendor: string; pattern: RegExp }> = [
+export const PARITY_IDENTICAL_MIN = 85;
+export const PARITY_DEGRADED_BELOW = 50;
+export const PARITY_TEXT_RATIO_MIN = 0.5;
+export const PARITY_TEXT_SAMPLE = 2500;
+
+export const WAF_MARKERS: Array<{ vendor: string; pattern: RegExp }> = [
   { vendor: "Cloudflare", pattern: /just a moment|cf-browser-verification|challenge-platform|cf-turnstile|cf-mitigated/i },
   { vendor: "Imperva", pattern: /incapsula|imperva|_incap_|request unsuccessful/i },
   { vendor: "Akamai", pattern: /akamai.?bot|akamai.?ghost|access denied.*akamai/i },
@@ -45,7 +50,7 @@ export function fingerprintResponse(response: ProbeResponse | null): ProbeFinger
     bytes: response.bytes,
     latencyMs: response.latencyMs,
     setCookie: Boolean(response.setCookies?.length),
-    textSample: extracted.text.slice(0, 2500),
+    textSample: extracted.text.slice(0, PARITY_TEXT_SAMPLE),
   };
 }
 
@@ -153,18 +158,18 @@ export function classifyParity(input: {
     !input.baseline.finalUrl ||
     !input.probe.finalUrl ||
     stripUrl(input.baseline.finalUrl) === stripUrl(input.probe.finalUrl);
-  if (input.probe.status >= 200 && input.probe.status < 400 && similarityPct >= 85 && !interstitial && samePage) {
+  if (input.probe.status >= 200 && input.probe.status < 400 && similarityPct >= PARITY_IDENTICAL_MIN && !interstitial && samePage) {
     return { ...classified, verdict: "identical" };
   }
   if (
     input.probe.status >= 200 &&
     input.probe.status < 400 &&
-    ((textRatio != null && textRatio < 0.5) || similarityPct < 50 || (!samePage && similarityPct < 85))
+    ((textRatio != null && textRatio < PARITY_TEXT_RATIO_MIN) || similarityPct < PARITY_DEGRADED_BELOW || (!samePage && similarityPct < PARITY_IDENTICAL_MIN))
   ) {
     return { ...classified, verdict: "degraded_partial" };
   }
   if (input.probe.status >= 200 && input.probe.status < 400) {
-    return { ...classified, verdict: similarityPct >= 85 ? "identical" : "degraded_partial" };
+    return { ...classified, verdict: similarityPct >= PARITY_IDENTICAL_MIN ? "identical" : "degraded_partial" };
   }
   return { ...classified, verdict: "hard_blocked" };
 }

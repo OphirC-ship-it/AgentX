@@ -14,7 +14,7 @@ export const READINESS_BLEND = {
   action: 0.5,
 } as const;
 
-const STRUCTURED_TYPES = [
+export const STRUCTURED_TYPES = [
   "Product",
   "Offer",
   "AggregateOffer",

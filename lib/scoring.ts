@@ -18,12 +18,8 @@ import type {
   ScanRecord,
 } from "@/lib/types";
 
-export const SCORE_WEIGHTS = {
-  access: 0.35,
-  readability: 0.3,
-  metadata: 0.25,
-  policy: 0.1,
-} as const;
+export { SCORE_WEIGHTS } from "@/lib/score-weights";
+import { SCORE_WEIGHTS } from "@/lib/score-weights";
 
 export function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));

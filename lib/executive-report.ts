@@ -6,6 +6,7 @@ import {
 } from "@/lib/audit-report";
 import { executiveAuditDepth } from "@/lib/audit-depth";
 import { museTechBrief } from "@/lib/muse-ready";
+import { methodologyText } from "@/lib/methodology";
 import type { AgentJourney, DiagnosticsPreview, JourneyStep, ScanRecord } from "@/lib/types";
 
 export type BottomLine = {
@@ -380,6 +381,8 @@ export function buildCopyItBrief(scan: ScanRecord): string {
     ...actions.map((action, index) => `${index + 1}. ${action.title}`),
     "",
     scan.museReady ? museTechBrief(scan.museReady) : "",
+    "",
+    methodologyText("en", scan),
     "",
     scan.url,
   ].join("\n");

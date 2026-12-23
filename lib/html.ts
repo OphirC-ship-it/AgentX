@@ -1,7 +1,15 @@
 import * as cheerio from "cheerio";
 import type { ActionabilitySignals, HtmlSignals } from "@/lib/types";
 
-const CHALLENGE_PATTERNS = [
+export const CHALLENGE_HTTP_STATUSES = [401, 403, 429, 503] as const;
+
+export const JS_SHELL_TEXT_MAX = 200;
+export const JS_SHELL_SCRIPT_MIN = 3;
+export const JS_SHELL_DENSITY_MAX = 0.015;
+export const JS_SHELL_DENSITY_SCRIPT_MIN = 2;
+export const JS_SHELL_ROOT_TEXT_MAX = 280;
+
+export const CHALLENGE_PATTERNS = [
   /just a moment/i,
   /cf-browser-verification/i,
   /attention required/i,
@@ -15,10 +23,10 @@ const CHALLENGE_PATTERNS = [
 
 export function detectChallenge(status: number, headers: Record<string, string>, body: string): string[] {
   const reasons: string[] = [];
-  if (status === 401) reasons.push("HTTP 401 unauthorized");
-  if (status === 403) reasons.push("HTTP 403 forbidden");
-  if (status === 429) reasons.push("HTTP 429 rate limited");
-  if (status === 503) reasons.push("HTTP 503 unavailable");
+  if (status === CHALLENGE_HTTP_STATUSES[0]) reasons.push("HTTP 401 unauthorized");
+  if (status === CHALLENGE_HTTP_STATUSES[1]) reasons.push("HTTP 403 forbidden");
+  if (status === CHALLENGE_HTTP_STATUSES[2]) reasons.push("HTTP 429 rate limited");
+  if (status === CHALLENGE_HTTP_STATUSES[3]) reasons.push("HTTP 503 unavailable");
   if ((headers["cf-mitigated"] || "").toLowerCase() === "challenge") {
     reasons.push("Cloudflare cf-mitigated: challenge");
   }
@@ -101,8 +109,11 @@ export function analyzeHtml(html: string): HtmlSignals {
   const textLength = text.length;
   const htmlLength = html.length;
   const textDensity = htmlLength ? textLength / htmlLength : 0;
-  const rootShell = /id=["'](__next|root|app|__nuxt)["']/.test(html) && textLength < 280;
-  const jsShell = (textLength < 200 && scriptCount >= 3) || (textDensity < 0.015 && scriptCount >= 2) || rootShell;
+  const rootShell = /id=["'](__next|root|app|__nuxt)["']/.test(html) && textLength < JS_SHELL_ROOT_TEXT_MAX;
+  const jsShell =
+    (textLength < JS_SHELL_TEXT_MAX && scriptCount >= JS_SHELL_SCRIPT_MIN) ||
+    (textDensity < JS_SHELL_DENSITY_MAX && scriptCount >= JS_SHELL_DENSITY_SCRIPT_MIN) ||
+    rootShell;
 
   return {
     title: $("title").first().text().trim() || null,

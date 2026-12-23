@@ -12,6 +12,9 @@ import type {
   UaProbeResult,
 } from "@/lib/types";
 
+export const VISITOR_SAME_MIN = 90;
+export const VISITOR_PARTIAL_MIN = 60;
+
 export type VisitorMood = "love" | "ok" | "confused" | "blocked";
 export type SameAsHuman = "yes" | "partial" | "no" | "unknown";
 export type VisitorGroup = "leading" | "also";
@@ -534,8 +537,8 @@ function sameAsHuman(probe: ProbeView | null): SameAsHuman {
   if (!probe || probe.status == null) return "unknown";
   if (probe.blocked || probe.challenge) return "no";
   if (probe.similarityPct != null) {
-    if (probe.similarityPct >= 90) return "yes";
-    if (probe.similarityPct >= 60) return "partial";
+    if (probe.similarityPct >= VISITOR_SAME_MIN) return "yes";
+    if (probe.similarityPct >= VISITOR_PARTIAL_MIN) return "partial";
     return "no";
   }
   return probe.matchesBaseline ? "yes" : "partial";

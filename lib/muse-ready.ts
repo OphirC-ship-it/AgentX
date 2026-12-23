@@ -323,6 +323,21 @@ export const MUSE_PLAYBOOKS: Record<MuseVendorId, MusePlaybook> = {
   },
 };
 
+export const MUSE_CHALLENGE_PENALTY = 12;
+export const MUSE_PROFILE_MISMATCH_PENALTY = 8;
+export const MUSE_VENDOR_ORDER: MuseVendorId[] = ["shopify", "datadome", "human", "imperva", "cloudflare", "akamai", "fastly", "aws"];
+
+export const MUSE_VENDOR_FINGERPRINTS: Record<Exclude<MuseVendorId, "unknown">, string[]> = {
+  shopify: ["header x-shopid", "header x-shopify-stage", "header x-sorting-hat-shopid", "powered-by Shopify", "Shopify cookie", "Shopify CNAME"],
+  cloudflare: ["header cf-ray", "header cf-mitigated", "server Cloudflare", "Cloudflare bot cookie", "Cloudflare CNAME"],
+  akamai: ["header x-akamai-transformed", "server Akamai", "Akamai bot cookie", "Akamai CNAME"],
+  aws: ["header x-amz-cf-id", "header x-amz-cf-pop", "header x-amzn-waf-action", "server CloudFront or ELB", "AWS cookie", "CloudFront CNAME"],
+  fastly: ["header x-served-by", "header x-fastly-request-id", "server Fastly", "Fastly challenge cookie", "Fastly CNAME"],
+  imperva: ["header x-iinfo", "server Imperva or Incapsula", "Imperva cookie", "Imperva CNAME", "Imperva challenge markup"],
+  human: ["header x-px", "HUMAN / PerimeterX cookie", "HUMAN / PerimeterX markup"],
+  datadome: ["header x-datadome", "header x-dd-b", "DataDome cookie", "DataDome markup"],
+};
+
 export function detectMuseVendor(input: VendorDetectionInput): {
   vendorId: MuseVendorId;
   vendorName: string;
@@ -439,8 +454,8 @@ export function buildMuseReadyReport(input: {
     input.detection.evidence.length > 0;
 
   let getInPenalty = 0;
-  if (challengeSeen) getInPenalty += 12;
-  if (profileMismatch) getInPenalty += 8;
+  if (challengeSeen) getInPenalty += MUSE_CHALLENGE_PENALTY;
+  if (profileMismatch) getInPenalty += MUSE_PROFILE_MISMATCH_PENALTY;
 
   const verdict = verdictFor({
     lang,
@@ -543,8 +558,7 @@ function verdictFor(input: {
 }
 
 function pickPrimary(hits: Array<{ id: MuseVendorId; evidence: string[] }>): { id: MuseVendorId; evidence: string[] } | null {
-  const order: MuseVendorId[] = ["shopify", "datadome", "human", "imperva", "cloudflare", "akamai", "fastly", "aws"];
-  for (const id of order) {
+  for (const id of MUSE_VENDOR_ORDER) {
     const hit = hits.find((item) => item.id === id);
     if (hit) return hit;
   }

@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { JOURNEY_MAX_LINKS } from "@/lib/browser-profile";
 import { detectChallenge } from "@/lib/html";
 import { safeFetch, type SafeFetchResult } from "@/lib/safe-fetch";
 import { assertSafeUrl } from "@/lib/ssrf";
@@ -237,7 +238,7 @@ export async function emulateBrowsingJourney(input: {
 
   const homeStep = inspectFetchedPage(1, "Homepage", startUrl, homepage);
   const model = homepage.body ? extractPageModel(homepage.body, homepage.finalUrl || startUrl) : emptyModel();
-  const selected = selectHighValueLinks(model.links, homepage.finalUrl || startUrl, input.maxLinks ?? 3);
+  const selected = selectHighValueLinks(model.links, homepage.finalUrl || startUrl, input.maxLinks ?? JOURNEY_MAX_LINKS);
   const steps: JourneyStep[] = [homeStep];
 
   for (const [offset, link] of selected.entries()) {
