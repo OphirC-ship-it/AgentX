@@ -185,10 +185,20 @@ describe("differential probe reliability", () => {
       "Claude-SearchBot",
       "ClaudeBot",
       "Claude-User",
+      "Claude-Agent",
       "Perplexity-User",
       "PerplexityBot",
-      "Google-Extended",
+      "Googlebot",
+      "Google-Agent",
+      "Meta-ExternalAgent",
+      "Meta-ExternalFetcher",
+      "Bingbot",
+      "Applebot",
+      "CCBot",
+      "MistralAI-User",
     ]);
+    expect(LIVE_UA_PROBES.some((item) => item.userAgent === "Google-Extended")).toBe(false);
+    expect(LIVE_UA_PROBES.some((item) => /grok|xai-bot|hatchfeed/i.test(item.userAgent))).toBe(false);
     expect(
       executiveReliabilitySummary({
         softBlockDetected: false,

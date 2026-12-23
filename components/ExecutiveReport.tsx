@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
+import { WhoVisited } from "@/components/WhoVisited";
 import { E2EPanel } from "@/components/E2EPanel";
 import { MissionBox } from "@/components/MissionBox";
 import { ResultCard, VerdictBadge } from "@/components/ResultCard";
@@ -48,7 +49,7 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-export function ExecutiveReport({ scan }: { scan: ReportScan }) {
+export function ExecutiveReport({ scan, lang = "en" }: { scan: ReportScan; lang?: "he" | "en" }) {
   const full = useMemo(() => asFullScan(scan), [scan]);
   const [tab, setTab] = useState<TabId>("overview");
   const [toast, setToast] = useState<string | null>(null);
@@ -117,6 +118,10 @@ export function ExecutiveReport({ scan }: { scan: ReportScan }) {
         </div>
 
         {auditExecutive ? <AuditDepthStrip strip={auditExecutive.strip} /> : null}
+
+        <div className="mt-8">
+          <WhoVisited scan={scan} lang={lang} variant="agent" />
+        </div>
 
         <div className="mt-8">
           <ResultCard

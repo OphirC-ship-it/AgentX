@@ -1,120 +1,28 @@
 import { detectChallenge } from "@/lib/html";
 import { safeFetch, safeFetchOptional, type SafeFetchResult } from "@/lib/safe-fetch";
+import {
+  BROWSER_ACCEPT,
+  BROWSER_HEADERS,
+  LIVE_UA_PROBES,
+  MARKDOWN_ACCEPT,
+  type LiveProbeTarget,
+} from "@/lib/ua-identities";
 import type { DeclaredPolicy, ObservedHttp, UaProbeResult } from "@/lib/types";
 
-export type LiveProbeTarget = {
-  id: string;
-  name: string;
-  role: "training" | "search" | "user";
-  robotsToken: string;
-  userAgent: string;
-};
-
-export const BROWSER_USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-export const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-
-export const BROWSER_HEADERS: Record<string, string> = {
-  "User-Agent": BROWSER_USER_AGENT,
-  Accept: BROWSER_ACCEPT,
-  "Accept-Language": "en-US,en;q=0.9",
-  "Sec-Fetch-Dest": "document",
-  "Sec-Fetch-Mode": "navigate",
-  "Sec-Fetch-Site": "none",
-  "Upgrade-Insecure-Requests": "1",
-};
-
-export const MARKDOWN_ACCEPT = "text/markdown, text/plain;q=0.9, text/html;q=0.8";
-
-export const LIVE_UA_PROBES: LiveProbeTarget[] = [
-  {
-    id: "gptbot",
-    name: "GPTBot",
-    role: "training",
-    robotsToken: "GPTBot",
-    userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)",
-  },
-  {
-    id: "oai-searchbot",
-    name: "OAI-SearchBot",
-    role: "search",
-    robotsToken: "OAI-SearchBot",
-    userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)",
-  },
-  {
-    id: "chatgpt-user",
-    name: "ChatGPT-User",
-    role: "user",
-    robotsToken: "ChatGPT-User",
-    userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ChatGPT-User/1.0; +https://openai.com/bot)",
-  },
-  {
-    id: "claude-searchbot",
-    name: "Claude-SearchBot",
-    role: "search",
-    robotsToken: "Claude-SearchBot",
-    userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)",
-  },
-  {
-    id: "claudebot",
-    name: "ClaudeBot",
-    role: "training",
-    robotsToken: "ClaudeBot",
-    userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +https://www.anthropic.com)",
-  },
-  {
-    id: "claude-user",
-    name: "Claude-User",
-    role: "user",
-    robotsToken: "Claude-User",
-    userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +https://www.anthropic.com)",
-  },
-  {
-    id: "perplexity-user",
-    name: "Perplexity-User",
-    role: "user",
-    robotsToken: "Perplexity-User",
-    userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
-  },
-  {
-    id: "perplexitybot",
-    name: "PerplexityBot",
-    role: "search",
-    robotsToken: "PerplexityBot",
-    userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
-  },
-  {
-    id: "google-extended",
-    name: "Google-Extended",
-    role: "training",
-    robotsToken: "Google-Extended",
-    userAgent: "Google-Extended",
-  },
-];
-
-export const ACCESS_AGENT_TOKENS = [
-  "OAI-SearchBot",
-  "ChatGPT-User",
-  "Claude-SearchBot",
-  "Claude-User",
-  "PerplexityBot",
-  "Perplexity-User",
-] as const;
-
-export const TRAINING_AGENT_TOKENS = [
-  "GPTBot",
-  "ClaudeBot",
-  "CCBot",
-  "Meta-ExternalAgent",
-  "Bytespider",
-  "Applebot-Extended",
-  "Google-Extended",
-] as const;
+export {
+  ACCESS_AGENT_TOKENS,
+  BROWSER_ACCEPT,
+  BROWSER_HEADERS,
+  BROWSER_USER_AGENT,
+  LIVE_UA_PROBES,
+  MARKDOWN_ACCEPT,
+  TRAINING_AGENT_TOKENS,
+  type LiveProbeTarget,
+} from "@/lib/ua-identities";
 
 const PROBE_TIMEOUT_MS = 4500;
 const PROBE_MAX_BYTES = 2_000_000;
-const PROBE_BATCH_SIZE = 4;
+const PROBE_BATCH_SIZE = 6;
 
 export async function fetchBrowserBaseline(url: string): Promise<SafeFetchResult> {
   return safeFetch(url, {

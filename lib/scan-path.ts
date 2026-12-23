@@ -1,6 +1,16 @@
-export function scanPath(id: string, url?: string | null): string {
-  if (!url) return `/scan/${id}`;
-  return `/scan/${id}?url=${encodeURIComponent(url)}`;
+import type { ReportLang, ReportMode } from "@/lib/report-mode";
+
+export function scanPath(
+  id: string,
+  url?: string | null,
+  extras?: { mode?: ReportMode | null; lang?: ReportLang | null },
+): string {
+  const params = new URLSearchParams();
+  if (url) params.set("url", url);
+  if (extras?.mode === "caveman") params.set("mode", "caveman");
+  if (extras?.lang === "he" || extras?.lang === "en") params.set("lang", extras.lang);
+  const query = params.toString();
+  return query ? `/scan/${id}?${query}` : `/scan/${id}`;
 }
 
 export function recoveryPlan(input: {

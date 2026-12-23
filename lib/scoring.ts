@@ -4,6 +4,7 @@ import { mergeContentSignals } from "@/lib/content-signal";
 import { declaredPolicyFor } from "@/lib/declared-policy";
 import { ACCESS_AGENT_TOKENS, TRAINING_AGENT_TOKENS } from "@/lib/ua-probe";
 import { toDiagnosticsPreview } from "@/lib/deep-diagnostics";
+import { publicVisitorReport } from "@/lib/visitors";
 import type {
   AgentReport,
   AgentStatus,
@@ -87,6 +88,7 @@ export function toTeaser(scan: ScanRecord): TeaserScan {
     auditDepth: scan.auditDepth
       ? { strip: scan.auditDepth.strip, pillars: scan.auditDepth.pillars }
       : null,
+    visitors: scan.visitors ? publicVisitorReport(scan.visitors) : null,
     locked: true,
   };
 }
@@ -193,12 +195,15 @@ function isTrainingAgent(agentId: string, token: string): boolean {
 
 function buildAgentReport(agentId: string, signals: ScanSignals): AgentReport {
   const agent = AGENTS.find((item) => item.id === agentId)!;
-  const robots = signals.robots.agents[agent.userAgents[0]] ?? signals.robots.agents[agent.id] ?? null;
-  const declaredPolicy = declaredPolicyFor(agent.userAgents[0], signals);
-  const probe = signals.probes?.[agent.id] ?? probeForToken(agent.userAgents[0], signals);
+  const robotsToken = agent.userAgents[0] ?? agent.name;
+  const robots = agent.userAgents[0]
+    ? signals.robots.agents[agent.userAgents[0]] ?? signals.robots.agents[agent.id] ?? null
+    : null;
+  const declaredPolicy = agent.userAgents[0] ? declaredPolicyFor(agent.userAgents[0], signals) : "Unspecified";
+  const probe = signals.probes?.[agent.id] ?? (agent.userAgents[0] ? probeForToken(agent.userAgents[0], signals) : null);
   const observedHttp: ObservedHttp | null = probe?.observedHttp ?? null;
   const enforcementGap = Boolean(probe?.enforcementGap);
-  const training = isTrainingAgent(agent.id, agent.userAgents[0]);
+  const training = isTrainingAgent(agent.id, robotsToken);
   const works: string[] = [];
   const fails: string[] = [];
   const recommendations: string[] = [];

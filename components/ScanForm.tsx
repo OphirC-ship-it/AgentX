@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cacheScan } from "@/lib/scan-cache";
+import { readStoredReportLang, readStoredReportMode } from "@/lib/report-mode";
 import { scanPath } from "@/lib/scan-path";
 import { buildScanLogEntry, type ScanLogEntry } from "@/lib/scan-log";
 import { saveLocalScanLog } from "@/lib/scan-log-client";
@@ -74,7 +75,12 @@ export function ScanForm() {
         },
         full: data.locked === false ? data : undefined,
       });
-      router.push(scanPath(data.id, data.url || url));
+      router.push(
+        scanPath(data.id, data.url || url, {
+          mode: readStoredReportMode(),
+          lang: readStoredReportLang(),
+        }),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed.");
     } finally {

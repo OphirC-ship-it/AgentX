@@ -43,6 +43,13 @@ export const AGENTS: AgentDefinition[] = [
     kind: "user-fetch",
   },
   {
+    id: "claude-agent",
+    name: "Claude-Agent",
+    vendor: "Anthropic",
+    userAgents: ["Claude-Agent"],
+    kind: "browser",
+  },
+  {
     id: "perplexitybot",
     name: "PerplexityBot",
     vendor: "Perplexity",
@@ -137,8 +144,8 @@ export const AGENTS: AgentDefinition[] = [
     id: "grok",
     name: "Grok / xAI",
     vendor: "xAI",
-    userAgents: ["Grok", "GrokBot", "xAI-Bot", "xai-bot"],
-    kind: "crawler",
+    userAgents: [],
+    kind: "browser",
   },
   {
     id: "headless-browser",

@@ -10,11 +10,25 @@ import { ScanForm } from "@/components/ScanForm";
 import { DeepDiagnosticsReport } from "@/components/DeepDiagnosticsReport";
 import { ResultCard } from "@/components/ResultCard";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
+import { CavemanReport } from "@/components/CavemanReport";
 import { ExecutiveReport } from "@/components/ExecutiveReport";
+import { ModeToggle } from "@/components/ModeToggle";
 import { hostnameOf } from "@/lib/audit-report";
 import { cacheScan, readCachedScan } from "@/lib/scan-cache";
 import { readLocalScanLog } from "@/lib/scan-log-client";
 import { formatScanError } from "@/lib/scan-error";
+import {
+  readStoredReportLang,
+  readStoredReportMode,
+  rememberReportLang,
+  rememberReportMode,
+  resolveReportLang,
+  resolveReportMode,
+  useStoredReportLang,
+  useStoredReportMode,
+  type ReportLang,
+  type ReportMode,
+} from "@/lib/report-mode";
 import { scanPath } from "@/lib/scan-path";
 import { loadScanForView, SCAN_FETCH_INIT, type ScanPayload } from "@/lib/scan-view-load";
 import type { ScanErrorDetails, ScanRecord, TeaserScan } from "@/lib/types";
@@ -24,10 +38,30 @@ export function ScanView({ id }: { id: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlParam = searchParams.get("url");
+  const storedMode = useStoredReportMode();
+  const storedLang = useStoredReportLang();
+  const mode = resolveReportMode(searchParams.get("mode"), storedMode);
+  const lang = resolveReportLang(
+    searchParams.get("lang"),
+    storedLang,
+    typeof navigator === "undefined" ? null : navigator.language,
+  );
   const [scan, setScan] = useState<ScanPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
   const [recovering, setRecovering] = useState(false);
+
+  function changeMode(next: ReportMode) {
+    rememberReportMode(next);
+    if (!scan) return;
+    router.replace(scanPath(scan.id, scan.url, { mode: next, lang }));
+  }
+
+  function changeLang(next: ReportLang) {
+    rememberReportLang(next);
+    if (!scan) return;
+    router.replace(scanPath(scan.id, scan.url, { mode, lang: next }));
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +126,12 @@ export function ScanView({ id }: { id: string }) {
       setScan(result.payload);
       setError(null);
       if (result.type === "recovered") {
-        router.replace(scanPath(result.id, result.url));
+        router.replace(
+          scanPath(result.id, result.url, {
+            mode: resolveReportMode(searchParams.get("mode"), storedMode),
+            lang: resolveReportLang(searchParams.get("lang"), storedLang, typeof navigator === "undefined" ? null : navigator.language),
+          }),
+        );
       }
     }
 
@@ -105,7 +144,7 @@ export function ScanView({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id, status, urlParam, router]);
+  }, [id, status, urlParam, router, searchParams, storedMode, storedLang]);
 
   if (expired) {
     return (
@@ -192,17 +231,31 @@ export function ScanView({ id }: { id: string }) {
         </>
       ) : (
         <>
-          <ExecutiveReport scan={scan} />
-          {locked ? (
+          <ModeToggle mode={mode} lang={lang} onChange={changeMode} />
+          {mode === "caveman" ? (
+            <CavemanReport
+              scan={scan}
+              lang={lang}
+              googleOAuthConfigured={googleOAuthConfigured}
+              demoAuthEnabled={demoAuthEnabled}
+              onLangChange={changeLang}
+            />
+          ) : (
+            <ExecutiveReport scan={scan} lang={lang} />
+          )}
+          {locked && mode === "agent" ? (
             <section className="glass-panel p-6">
               <h2 className="text-xl font-semibold tracking-tight">Unlock the IT evidence pack</h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-[#b7c2d4]">
                 Sign in to download the executive PDF and open the technical appendix.
               </p>
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <GoogleSignInButton returnTo={scanPath(scan.id, scan.url)} configured={googleOAuthConfigured} />
+                <GoogleSignInButton returnTo={scanPath(scan.id, scan.url, { mode, lang })} configured={googleOAuthConfigured} />
                 {demoAuthEnabled ? (
-                  <Link href={`/sign-in?returnTo=${encodeURIComponent(scanPath(scan.id, scan.url))}`} className="btn btn-ghost">
+                  <Link
+                    href={`/sign-in?returnTo=${encodeURIComponent(scanPath(scan.id, scan.url, { mode, lang }))}`}
+                    className="btn btn-ghost"
+                  >
                     Demo Sign-In
                   </Link>
                 ) : null}
@@ -240,7 +293,12 @@ function ScanErrorCard({ url, details }: { url: string; details: ScanErrorDetail
         scanToken: data.scanToken,
         teaser: { ...data, locked: true },
       });
-      router.push(scanPath(data.id, data.url || details.wwwUrl));
+      router.push(
+        scanPath(data.id, data.url || details.wwwUrl, {
+          mode: resolveReportMode(null, readStoredReportMode()),
+          lang: resolveReportLang(null, readStoredReportLang(), typeof navigator === "undefined" ? null : navigator.language),
+        }),
+      );
     } catch (err) {
       setRetryError(err instanceof Error ? err.message : "Could not scan the www address.");
       setPending(false);

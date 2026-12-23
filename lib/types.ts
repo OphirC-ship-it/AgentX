@@ -541,6 +541,7 @@ export type ScanRecord = {
   signals: ScanSignals | null;
   reliability?: ReliabilityReport | null;
   auditDepth?: AuditDepthReport | null;
+  visitors?: import("@/lib/visitors").VisitorReport | null;
   requesterIp: string | null;
 };
 
@@ -573,6 +574,7 @@ export type TeaserScan = {
   reliabilitySummary?: string | null;
   markdownOrMcpDetected?: boolean;
   auditDepth?: Pick<AuditDepthReport, "strip" | "pillars"> | null;
+  visitors?: import("@/lib/visitors").VisitorReport | null;
   locked: true;
 };
 

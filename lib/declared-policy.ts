@@ -10,6 +10,7 @@ const USER_TOKENS = new Set([
   "Google-Agent",
   "Meta-ExternalFetcher",
   "MistralAI-User",
+  "Claude-Agent",
 ]);
 
 export function declaredPolicyFor(token: string, signals: ScanSignals): DeclaredPolicy {

@@ -8,6 +8,7 @@ import { scoreSignals } from "@/lib/scoring";
 import { declaredPolicyFor } from "@/lib/declared-policy";
 import { attachParityToProbes, buildReliabilityReport } from "@/lib/reliability";
 import { buildAuditDepth } from "@/lib/audit-depth";
+import { buildVisitorReport } from "@/lib/visitors";
 import {
   LIVE_UA_PROBES,
   fetchBrowserBaseline,
@@ -181,6 +182,18 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       highlights.unshift(diagnostics.tlsPool.diagnosis.impactSummary);
     }
     const latencyMs = Date.now() - started;
+    const visitors = buildVisitorReport({
+      httpStatus: http.status,
+      challenge: http.challenge,
+      probes: signals.probes,
+      robots: robots.agents,
+      robotsText: robots.rawPreview,
+      cloudflare: scored.cloudflare,
+      agents: scored.agents,
+      reliability,
+      includeTech: true,
+      lang: "en",
+    });
     const recordBase = {
       id,
       url: url.toString(),
@@ -198,6 +211,7 @@ export async function analyzeUrl(input: string, requesterIp: string | null = nul
       journey,
       signals,
       reliability,
+      visitors,
       requesterIp,
     };
 
@@ -333,12 +347,20 @@ function toRobotsSignals(
   const userAgents = new Set<string>([
     ...AGENTS.flatMap((agent) => agent.userAgents),
     ...allPolicyUserAgents(),
+    "Claude-Agent",
+    "Googlebot",
+    "Google-Agent",
+    "meta-externalagent",
+    "meta-externalfetcher",
+    "Meta-ExternalAgent",
+    "Meta-ExternalFetcher",
     "__usage_ai-training",
   ]);
   for (const userAgent of userAgents) {
     agents[userAgent] = evaluateRobots(parsed, userAgent, "/");
   }
   for (const agent of AGENTS) {
+    if (!agent.userAgents.length) continue;
     const decisions = agent.userAgents.map((ua) => agents[ua] ?? evaluateRobots(parsed, ua, "/"));
     const blocked = decisions.find((item) => !item.allowed);
     agents[agent.userAgents[0]] = blocked ?? decisions[0];
