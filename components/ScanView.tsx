@@ -14,6 +14,7 @@ import { CavemanReport } from "@/components/CavemanReport";
 import { ExecutiveReport } from "@/components/ExecutiveReport";
 import { ModeToggle } from "@/components/ModeToggle";
 import { hostnameOf } from "@/lib/audit-report";
+import { cavemanCopy } from "@/lib/caveman-report";
 import { cacheScan, readCachedScan } from "@/lib/scan-cache";
 import { readLocalScanLog } from "@/lib/scan-log-client";
 import { formatScanError } from "@/lib/scan-error";
@@ -192,10 +193,11 @@ export function ScanView({ id }: { id: string }) {
   }
 
   const locked = scan.locked;
+  const cave = mode === "caveman" ? cavemanCopy(lang) : null;
 
   return (
     <div className="space-y-6">
-      <div className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-end" dir={cave?.dir}>
         <div className="flex min-w-0 items-start gap-3 sm:gap-4">
           <Image
             src="/brand/cavemen-campfire.png"
@@ -206,17 +208,26 @@ export function ScanView({ id }: { id: string }) {
             unoptimized
           />
           <div className="min-w-0">
-            <p className="text-sm uppercase tracking-[0.16em] text-[#22D3EE]">AgentX // AI readiness report</p>
-            <p className="mt-1 text-xs text-[#94A3B8]">McCann Digital · The Agent & The Caveman</p>
+            {cave ? (
+              <>
+                <p className="text-sm font-semibold text-[#f58220]">{cave.chromeKicker}</p>
+                <p className="mt-1 text-xs text-[#94A3B8]">{cave.chromeLead}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm uppercase tracking-[0.16em] text-[#22D3EE]">AgentX // AI readiness report</p>
+                <p className="mt-1 text-xs text-[#94A3B8]">McCann Digital · The Agent & The Caveman</p>
+              </>
+            )}
             <h1 className="mt-2 max-w-full break-words text-3xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
               {hostnameOf(scan.url)}
             </h1>
           </div>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
-          {!locked && scan.status === "error" ? <DownloadPdfButton scan={scan as ScanRecord} /> : null}
+          {!locked && scan.status === "error" && !cave ? <DownloadPdfButton scan={scan as ScanRecord} /> : null}
           <Link href="/" className="btn btn-ghost">
-            Scan another URL
+            {cave ? cave.scanAnother : "Scan another URL"}
           </Link>
         </div>
       </div>

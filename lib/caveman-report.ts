@@ -1,6 +1,8 @@
 import { hostnameOf } from "@/lib/audit-report";
 import { clampScore } from "@/lib/result-score";
 import type { ReportLang } from "@/lib/report-mode";
+import type { MuseReadyReport } from "@/lib/muse-ready";
+import { visitorsFromScan, type VisitorCard, type VisitorMood } from "@/lib/visitors";
 import type {
   ActionabilitySignals,
   AgentJourney,
@@ -13,7 +15,7 @@ import type {
 } from "@/lib/types";
 
 export const CAVEMAN_JARGON =
-  /\b(MCP|OpenAPI|robots(?:\.txt)?|WAF|SSL|TLS|DNS|JSON-LD|llms(?:\.txt)?|sitemap|OpenGraph|HTTP|HTML|Cloudflare|CAPTCHA|User-Agent)\b/i;
+  /\b(CDN|robots(?:\.txt)?|user-agent|schema|WAF|bot management|Web Bot Auth|HTTPS?|JavaScript|JS|API|markup|crawl\w*|MCP|OpenAPI|SSL|TLS|DNS|JSON-LD|llms(?:\.txt)?|sitemap|OpenGraph|HTML|Cloudflare|CAPTCHA|Imperva|Akamai|Fastly|DataDome|Shopify)\b/i;
 
 export type CavemanMoodId = "love" | "ok" | "confused" | "blocked";
 export type CavemanStopStatus = "smooth" | "hard" | "blocked";
@@ -26,6 +28,8 @@ export type CavemanScan = {
   status: "ok" | "error";
   error: string | null;
   overallScore: number;
+  getInScore?: number;
+  actionScore?: number;
   subScores: SubScores;
   agents: Array<{
     id: string;
@@ -42,6 +46,9 @@ export type CavemanScan = {
   challenge?: boolean;
   jsShell?: boolean;
   thinPage?: boolean;
+  museReady?: MuseReadyReport | null;
+  visitors?: ScanRecord["visitors"];
+  readiness?: ScanRecord["readiness"];
 };
 
 export type CavemanMood = {
@@ -69,19 +76,44 @@ export type CavemanAction = {
   easeLabel: string;
 };
 
+export type CavemanMetric = {
+  label: string;
+  face: string;
+  sentence: string;
+  score: number;
+};
+
+export type CavemanMuseCopy = {
+  title: string;
+  what: string;
+  gotIn: string;
+  next: string;
+};
+
+export type CavemanVisitorLine = {
+  sentence: string;
+  note: string | null;
+};
+
 export type CavemanCopy = {
   dir: "rtl" | "ltr";
   agentMode: string;
   cavemanMode: string;
+  chromeKicker: string;
+  chromeLead: string;
+  scanAnother: string;
   storyTitle: string;
   storyLead: string;
+  visitTitle: string;
   moodTitle: string;
   actionsTitle: string;
+  whyLead: string;
   neighborTitle: string;
   neighborLead: string;
   neighborPlaceholder: string;
   neighborButton: string;
   neighborPending: string;
+  neighborError: string;
   techTitle: string;
   techLead: string;
   downloadPdf: string;
@@ -89,14 +121,26 @@ export type CavemanCopy = {
   copyBrief: string;
   copyPrompt: string;
   copied: string;
+  copyFailed: string;
   unlockTitle: string;
   unlockLead: string;
+  demoSignIn: string;
   teaserNote: string;
+  whoTitle: string;
+  whoLead: string;
+  whoMore: string;
+  closer: string;
+  closerLead: string;
+  share: string;
+  sendTech: string;
+  shared: string;
   smooth: string;
   hard: string;
   blocked: string;
   you: string;
   neighbor: string;
+  getInLabel: string;
+  actionLabel: string;
 };
 
 type ReportInput = (TeaserScan & { locked: true }) | (ScanRecord & { locked: false }) | CavemanScan;
@@ -106,59 +150,95 @@ const COPY: Record<ReportLang, CavemanCopy> = {
     dir: "rtl",
     agentMode: "מצב סוכן",
     cavemanMode: "מצב איש מערות",
-    storyTitle: "הסוכן שביקר אצלך",
-    storyLead: "יצאתי לסיבוב באתר, כמו לקוח שמבקש עזרה מצ'אט. זה מה שקרה בדרך.",
+    chromeKicker: "הביקור באתר שלך ☕",
+    chromeLead: "הסוכן ואיש המערות",
+    scanAnother: "לבדוק אתר אחר",
+    storyTitle: "ככה הסוכנים מרגישים אצלך",
+    storyLead: "ביקרנו אצלך כמו לקוח שמבקש עזרה. הנה הסיפור, בפשטות ובחיוך ☕",
+    visitTitle: "מה קרה בביקור",
     moodTitle: "איך הסוכנים מרגישים אצלך",
     actionsTitle: "שלושה דברים לעשות השבוע",
-    neighborTitle: "אתה מול השכן",
-    neighborLead: "תכניסו אתר של מתחרה, ונראה למי הסוכן ימליץ קודם.",
+    whyLead: "למה זה טוב לך",
+    neighborTitle: "את/ה מול השכן",
+    neighborLead: "תכניסו אתר של מתחרה, ונגיד למי יותר קל להמליץ 👀",
     neighborPlaceholder: "האתר של השכן",
     neighborButton: "להשוות",
     neighborPending: "בודקים את השכן…",
-    techTitle: "שלח לצוות הטכני",
-    techLead: "כאן נמצא כל הפירוט הטכני. על המסך הזה משאירים רק את הסיפור.",
-    downloadPdf: "הורדת הדוח הטכני",
-    copyLink: "העתקת קישור לשיתוף",
-    copyBrief: "העתקת התקציר הטכני",
-    copyPrompt: "העתקת בקשה לתיקון עם AI",
-    copied: "הועתק",
-    unlockTitle: "המשך הסיפור נפתח אחרי כניסה",
-    unlockLead: "אחרי כניסה תראו את כל התחנות, שלושת הדברים לשבוע, ההשוואה לשכן, והחבילה לצוות הטכני.",
-    teaserNote: "בטעימה החינמית רואים את הפרצוף ואת שתי התחנות הראשונות.",
-    smooth: "חלק",
-    hard: "קשה",
-    blocked: "נתקע",
-    you: "אתם",
+    neighborError: "לא הצלחנו לבדוק את השכן.",
+    techTitle: "לשלוח לאיש הטכני",
+    techLead: "כאן יש פתק פשוט. כל הפרטים מחכים לאיש הטכני שלכם 👉",
+    downloadPdf: "להוריד את הדוח לאיש הטכני",
+    copyLink: "לשתף את הקישור",
+    copyBrief: "להעתיק את הפתק לאיש הטכני",
+    copyPrompt: "להעתיק בקשה לתיקון",
+    copied: "הועתק ✨",
+    copyFailed: "לא הצלחנו להעתיק.",
+    unlockTitle: "רוצים את כל הסיפור? 💛",
+    unlockLead: "אחרי כניסה תראו את שלושת הדברים לשבוע, את ההשוואה לשכן, ואת הכפתור לשליחה לאיש הטכני.",
+    demoSignIn: "כניסת הדגמה",
+    teaserNote: "בטעימה רואים את הפרצופים ואת תחילת הביקור. עוד צעד קטן והסיפור נפתח 💛",
+    whoTitle: "מי ביקר אצלך 👋",
+    whoLead: "כל אחד מספר לך במילים שלו איך היה הביקור.",
+    whoMore: "עוד אורחים מופיעים בפתק לאיש הטכני 👉",
+    closer: "עוד צעד קטן ואתם מקבלים לקוחות מסוכנים 💛",
+    closerLead: "את/ה כבר בדרך הנכונה. שתפו את הסיפור, או שלחו אותו לאיש הטכני.",
+    share: "לשתף את הסיפור",
+    sendTech: "לשלוח לאיש הטכני 👉",
+    shared: "הקישור מוכן לשיתוף ✨",
+    smooth: "הלך חלק",
+    hard: "כמעט שם",
+    blocked: "נתקעו",
+    you: "את/ה",
     neighbor: "השכן",
+    getInLabel: "הסוכנים נכנסים? 🚪",
+    actionLabel: "הסוכנים מצליחים לקנות/לסגור? 🛒",
   },
   en: {
     dir: "ltr",
     agentMode: "Agent mode",
     cavemanMode: "Caveman mode",
-    storyTitle: "The agent who visited you",
-    storyLead: "I walked through the site like a customer asking a chat for help. Here is what happened on the way.",
-    moodTitle: "How the agents feel about you",
+    chromeKicker: "Your site visit ☕",
+    chromeLead: "The Agent and the Caveman",
+    scanAnother: "Check another site",
+    storyTitle: "How the helpers feel about you",
+    storyLead: "We visited like a customer asking for help. Here is the story, simply and with a smile ☕",
+    visitTitle: "What happened on the visit",
+    moodTitle: "How the helpers feel about you",
     actionsTitle: "Three things to do this week",
+    whyLead: "Why this is good for you",
     neighborTitle: "You vs the neighbor",
-    neighborLead: "Enter a competitor site and we will show who an assistant would recommend first.",
+    neighborLead: "Enter a competitor site, and we will say who is easier to recommend 👀",
     neighborPlaceholder: "Neighbor website",
     neighborButton: "Compare",
     neighborPending: "Checking the neighbor…",
-    techTitle: "Send to the technical team",
-    techLead: "All technical detail lives here. This screen keeps only the story.",
-    downloadPdf: "Download technical PDF",
-    copyLink: "Copy shareable link",
-    copyBrief: "Copy tech brief",
-    copyPrompt: "Copy fix-with-AI prompt",
-    copied: "Copied",
-    unlockTitle: "The rest of the story opens after sign-in",
-    unlockLead: "After sign-in you get every stop, the three weekly actions, the neighbor comparison, and the technical pack.",
-    teaserNote: "The free taste shows the face and the first two stops.",
-    smooth: "Smooth",
-    hard: "Hard",
-    blocked: "Blocked",
+    neighborError: "Could not check the neighbor.",
+    techTitle: "Send to your tech person",
+    techLead: "This is a simple note. The details wait for your tech person 👉",
+    downloadPdf: "Download the note for your tech person",
+    copyLink: "Share the link",
+    copyBrief: "Copy the note for your tech person",
+    copyPrompt: "Copy a fix request",
+    copied: "Copied ✨",
+    copyFailed: "Could not copy.",
+    unlockTitle: "Want the full story? 💛",
+    unlockLead: "After sign-in you get the three weekly steps, the neighbor compare, and the send-to-tech button.",
+    demoSignIn: "Demo sign-in",
+    teaserNote: "The taste shows the faces and the start of the visit. One small step opens the rest 💛",
+    whoTitle: "Who visited you 👋",
+    whoLead: "Each one tells you, in their own words, how the visit went.",
+    whoMore: "More visitors show up in the note for your tech person 👉",
+    closer: "One small step, and helpers start bringing you customers 💛",
+    closerLead: "You are already on the way. Share the story, or send it to your tech person.",
+    share: "Share the story",
+    sendTech: "Send to your tech person 👉",
+    shared: "The link is ready to share ✨",
+    smooth: "Went smoothly",
+    hard: "Almost there",
+    blocked: "Got stuck",
     you: "You",
     neighbor: "Neighbor",
+    getInLabel: "Can the helpers get in? 🚪",
+    actionLabel: "Can the helpers buy or finish? 🛒",
   },
 };
 
@@ -177,6 +257,8 @@ export function asCavemanScan(scan: ReportInput): CavemanScan {
     status: scan.status,
     error: scan.error,
     overallScore: scan.overallScore,
+    getInScore: scan.getInScore,
+    actionScore: scan.actionScore,
     subScores: scan.subScores,
     agents: scan.agents,
     actionability: scan.actionability ?? full.signals?.html?.actionability ?? null,
@@ -187,21 +269,96 @@ export function asCavemanScan(scan: ReportInput): CavemanScan {
     challenge: Boolean(full.signals?.http.challenge) || Boolean(scan.journey?.steps.some((step) => step.challenge)),
     jsShell: Boolean(full.signals?.html?.jsShell) || Boolean(scan.journey?.steps[0]?.jsShell),
     thinPage: Boolean(full.signals?.html && full.signals.html.textLength < 250) || Boolean(scan.journey?.steps[0] && scan.journey.steps[0].textLength < 180),
+    museReady: scan.museReady ?? null,
+    visitors: scan.visitors ?? null,
+    readiness: scan.readiness ?? null,
   };
 }
 
 export function moodFromScore(score: number, lang: ReportLang): CavemanMood {
   const value = clampScore(score);
   if (value >= 85) {
-    return { id: "love", face: "😍", line: lang === "he" ? "סוכנים מתים עלייך" : "Agents are into you", score: value };
+    return { id: "love", face: "😍", line: lang === "he" ? "מרגישים בבית" : "They feel at home", score: value };
   }
   if (value >= 65) {
-    return { id: "ok", face: "🙂", line: lang === "he" ? "מסתדרים" : "They can manage", score: value };
+    return { id: "ok", face: "🙂", line: lang === "he" ? "מסתדרים יפה" : "They manage nicely", score: value };
   }
   if (value >= 40) {
-    return { id: "confused", face: "😬", line: lang === "he" ? "מתבלבלים" : "They get confused", score: value };
+    return { id: "confused", face: "😕", line: lang === "he" ? "קצת מתבלבלים" : "They get a little lost", score: value };
   }
-  return { id: "blocked", face: "🚫", line: lang === "he" ? "לא נכנסים" : "They cannot get in", score: value };
+  return { id: "blocked", face: "😔", line: lang === "he" ? "נתקעים בדלת" : "They get stuck at the door", score: value };
+}
+
+export function cavemanScores(scanInput: ReportInput): { getIn: number; action: number; overall: number } {
+  const scan = asCavemanScan(scanInput);
+  const getIn = scan.readiness?.getIn ?? scan.getInScore ?? scan.overallScore;
+  const action = scan.readiness?.action ?? scan.actionScore ?? scan.overallScore;
+  const overall = scan.readiness?.overall ?? scan.overallScore;
+  return { getIn: clampScore(getIn), action: clampScore(action), overall: clampScore(overall) };
+}
+
+export function cavemanMetrics(scanInput: ReportInput, lang: ReportLang): { getIn: CavemanMetric; action: CavemanMetric; oneLiner: string } {
+  const copy = cavemanCopy(lang);
+  const scores = cavemanScores(scanInput);
+  const getInMood = moodFromScore(scores.getIn, lang);
+  const actionMood = moodFromScore(scores.action, lang);
+  return {
+    getIn: {
+      label: copy.getInLabel,
+      face: getInMood.face,
+      sentence: getInFeeling(scores.getIn, lang),
+      score: scores.getIn,
+    },
+    action: {
+      label: copy.actionLabel,
+      face: actionMood.face,
+      sentence: actionFeeling(scores.action, lang),
+      score: scores.action,
+    },
+    oneLiner: cavemanOneLiner(scores.getIn, scores.action, lang),
+  };
+}
+
+export function cavemanMuseCopy(muse: MuseReadyReport | null | undefined, lang: ReportLang): CavemanMuseCopy | null {
+  if (!muse) return null;
+  const blocked = muse.challengeSeen || muse.profileMismatch;
+  if (lang === "he") {
+    return {
+      title: "מוכן למיוז 🛍️",
+      what: "מיוז הוא העוזר החכם של מטא שקונה בשביל אנשים.",
+      gotIn: blocked
+        ? "הפעם השומר בכניסה עצר את הביקור 😕"
+        : muse.flowOpen === false
+          ? "מיוז נכנס, אבל לא מצא דרך להמשיך לקנייה או לפנייה 🙂"
+          : "מיוז הצליח להיכנס ולהסתכל 🚪",
+      next: blocked
+        ? "תעבירו לאיש הטכני שלכם 👉 כדי שהעוזרים החכמים יוכלו להיכנס."
+        : muse.flowOpen === false
+          ? "תוסיפו דרך ברורה לקנות או להשאיר פנייה 🛒"
+          : "את/ה במקום טוב. שמרו על הדלת פתוחה ✨",
+    };
+  }
+  return {
+    title: "Ready for Muse 🛍️",
+    what: "Muse is Meta's smart helper that buys for people.",
+    gotIn: blocked
+      ? "This time the guard at the door stopped the visit 😕"
+      : muse.flowOpen === false
+        ? "Muse got in, but found no way to buy or leave a request 🙂"
+        : "Muse got in and looked around 🚪",
+    next: blocked
+      ? "Pass this to your tech person 👉 so smart helpers can get in."
+      : muse.flowOpen === false
+        ? "Add a clear way to buy or leave a request 🛒"
+        : "You are in a good place. Keep the door open ✨",
+  };
+}
+
+export function cavemanVisitorLine(card: Pick<VisitorCard, "id" | "name" | "mood" | "sameAsHuman">, lang: ReportLang): CavemanVisitorLine {
+  return {
+    sentence: visitorVoice(card.name, card.mood, card.sameAsHuman, lang),
+    note: emulatedNote(card.id, lang),
+  };
 }
 
 export function buildCavemanStory(scanInput: ReportInput, lang: ReportLang): CavemanStop[] {
@@ -222,29 +379,29 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     actions.push({ ...action, easeLabel: easeLabel(action.ease, lang) });
   };
 
-  const readiness = scanInput && "readiness" in scanInput ? scanInput.readiness : null;
-  const muse = scanInput && "museReady" in scanInput ? scanInput.museReady : null;
+  const readiness = scanInput && "readiness" in scanInput ? scanInput.readiness : scan.readiness;
+  const muse = scanInput && "museReady" in scanInput ? scanInput.museReady : scan.museReady;
   if (muse?.challengeSeen || muse?.profileMismatch) {
     push({
       id: "signed-door",
-      emoji: "🪪",
-      title: lang === "he" ? "לבקש מהצוות לאשר סוכנים חתומים" : "Ask the team to allow signed helpers",
+      emoji: "👉",
+      title: lang === "he" ? "תעבירו לאיש הטכני שלכם 👉" : "Pass this to your tech person 👉",
       why:
         lang === "he"
-          ? "אם מסך בדיקה עוצר סוכן שנכנס כמו לקוח, הלקוח הולך למתחרה."
-          : "If a check stops a helper who arrives like a customer, the customer goes to a competitor.",
+          ? "למה זה טוב לך: כשהשומר בכניסה מכיר עוזרים חכמים, לקוחות שמבקשים המלצה שומעים עליך."
+          : "Why this is good for you: when the guard at the door knows smart helpers, customers asking for a recommendation hear about you.",
       ease: "project",
     });
   }
   if (readiness && readiness.action < 50) {
     push({
       id: "finish-job",
-      emoji: "🤝",
-      title: lang === "he" ? "לתת לסוכן דרך לסיים פעולה" : "Give the helper a way to finish the job",
+      emoji: "🛒",
+      title: lang === "he" ? "תוסיפו דרך פשוטה לקנות, להזמין או להשאיר פנייה." : "Add a simple way to buy, book, or leave a request.",
       why:
         lang === "he"
-          ? "אין לסוכן דרך לקבוע נסיעת מבחן או להשאיר פנייה בלי טופס אנושי."
-          : "The helper has no way to book a test drive or leave a lead without a human form.",
+          ? "למה זה טוב לך: בלי זה הסוכן הולך לסגור אצל מישהו אחר, ואת/ה מפספס/ת לקוח."
+          : "Why this is good for you: without this, the helper finishes somewhere else and you miss a customer.",
       ease: "medium",
     });
   }
@@ -252,11 +409,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "open-door",
       emoji: "🚪",
-      title: lang === "he" ? "לפתוח את הדלת לסוכנים" : "Open the front door for helpers",
+      title: lang === "he" ? "תבקשו לפתוח את הדלת לסוכנים." : "Ask to open the door for helpers.",
       why:
         lang === "he"
-          ? "אם הם לא נכנסים, לקוחות שמבקשים המלצה פשוט לא שומעים עליכם."
-          : "If helpers cannot enter, customers asking for a recommendation never hear about you.",
+          ? "למה זה טוב לך: אם הם לא נכנסים, לקוחות שמבקשים המלצה פשוט לא שומעים עליך."
+          : "Why this is good for you: if they cannot enter, customers asking for a recommendation never hear about you.",
       ease: "project",
     });
   }
@@ -264,11 +421,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "safe-visit",
       emoji: "🛡️",
-      title: lang === "he" ? "לדאוג שכל ביקור ירגיש בטוח" : "Make every visit feel safe",
+      title: lang === "he" ? "תדאגו שכל ביקור ירגיש בטוח עד הסוף." : "Make every visit feel safe all the way through.",
       why:
         lang === "he"
-          ? "ביקור שנשבר באמצע גורם לסוכן לוותר ולעבור למתחרה."
-          : "A visit that breaks midway makes the helper give up and try a competitor.",
+          ? "למה זה טוב לך: ביקור שנשבר באמצע גורם לסוכן לוותר ולעבור למתחרה."
+          : "Why this is good for you: a visit that breaks midway makes the helper give up and try a competitor.",
       ease: "project",
     });
   }
@@ -276,11 +433,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "let-in",
       emoji: "🫶",
-      title: lang === "he" ? "לתת לעוזרים לקרוא את הדפים הציבוריים" : "Let helpers read the public pages",
+      title: lang === "he" ? "תנו לעוזרים לקרוא את הדפים הפתוחים לכולם." : "Let helpers read the pages everyone can see.",
       why:
         lang === "he"
-          ? "כשהם חסומים, העסק נעלם מהתשובות שאנשים כבר מבקשים."
-          : "When they are blocked, the business disappears from answers people already ask for.",
+          ? "למה זה טוב לך: כשהם נכנסים, העסק שלך מופיע בתשובות שאנשים כבר מבקשים."
+          : "Why this is good for you: when they get in, your business shows up in answers people already ask for.",
       ease: "project",
     });
   }
@@ -288,11 +445,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "show-offer",
       emoji: "🪧",
-      title: lang === "he" ? "לשים את ההצעה במקום שרואים מיד" : "Put the main offer where it is seen at once",
+      title: lang === "he" ? "שימו את ההצעה במקום שרואים מיד." : "Put the main offer where it is seen at once.",
       why:
         lang === "he"
-          ? "אם ההצעה מוסתרת, הסוכן לא יודע מה לספר ללקוח."
-          : "If the offer is hidden, the helper does not know what to tell the customer.",
+          ? "למה זה טוב לך: כשההצעה ברורה, הסוכן יודע מה לספר ללקוח וממליץ עליך."
+          : "Why this is good for you: when the offer is clear, the helper knows what to tell the customer and recommends you.",
       ease: "medium",
     });
   }
@@ -300,11 +457,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "next-step",
       emoji: "🧭",
-      title: lang === "he" ? "לתת לכל דף צעד ברור להמשך" : "Give every page a clear next step",
+      title: lang === "he" ? "תנו לכל דף צעד ברור להמשך." : "Give every page a clear next step.",
       why:
         lang === "he"
-          ? "דף בלי המשך עוצר לקוח לפני פנייה, הזמנה או קנייה."
-          : "A page with no way forward stops a customer before a call, booking, or sale.",
+          ? "למה זה טוב לך: דף עם המשך מוביל לפנייה, הזמנה או קנייה."
+          : "Why this is good for you: a page with a next step leads to a call, a booking, or a sale.",
       ease: "medium",
     });
   }
@@ -312,11 +469,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "contact",
       emoji: "🤝",
-      title: lang === "he" ? "להוסיף דרך פשוטה ליצור קשר" : "Add a simple way to get in touch",
+      title: lang === "he" ? "תוסיפו דרך פשוטה ליצור קשר." : "Add a simple way to get in touch.",
       why:
         lang === "he"
-          ? "בלי דרך לפנות, הביקור לא הופך ללקוח."
-          : "Without a way to reach you, a visit never becomes a customer.",
+          ? "למה זה טוב לך: עם דרך לפנות, הביקור יכול להפוך ללקוח."
+          : "Why this is good for you: with a way to reach you, a visit can become a customer.",
       ease: "medium",
     });
   }
@@ -324,11 +481,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "who-you-are",
       emoji: "🪪",
-      title: lang === "he" ? "להגיד בבירור מי אתם" : "Say clearly who you are",
+      title: lang === "he" ? "תגיד/י בבירור מי את/ה ומה את/ה מציע/ה." : "Say clearly who you are and what you offer.",
       why:
         lang === "he"
-          ? "כשהשם וההצעה ברורים, קל יותר להמליץ עליכם בביטחון."
-          : "When the name and offer are clear, it is easier to recommend you with confidence.",
+          ? "למה זה טוב לך: כשהשם וההצעה ברורים, קל יותר להמליץ עליך בביטחון."
+          : "Why this is good for you: when the name and offer are clear, it is easier to recommend you with confidence.",
       ease: "easy",
     });
   }
@@ -336,11 +493,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "page-map",
       emoji: "🗺️",
-      title: lang === "he" ? "להשאיר מפה פשוטה של הדפים החשובים" : "Leave a simple map of the important pages",
+      title: lang === "he" ? "השאירו רשימה פשוטה של הדפים החשובים." : "Leave a simple list of the important pages.",
       why:
         lang === "he"
-          ? "מפה ברורה עוזרת לסוכן למצוא מחיר, מוצר או יצירת קשר בלי ללכת לאיבוד."
-          : "A clear map helps the helper find a price, product, or contact without getting lost.",
+          ? "למה זה טוב לך: ככה הסוכן מוצא מחיר, מוצר או יצירת קשר בלי ללכת לאיבוד."
+          : "Why this is good for you: this helps the helper find a price, a product, or a contact without getting lost.",
       ease: "easy",
     });
   }
@@ -349,11 +506,11 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: "keep-warm",
       emoji: "🔥",
-      title: lang === "he" ? "לשמור על הדפים פשוטים וחמים" : "Keep the pages simple and welcoming",
+      title: lang === "he" ? "שמרו על הדפים פשוטים וחמים." : "Keep the pages simple and welcoming.",
       why:
         lang === "he"
-          ? "סוכן שמבין מהר ממליץ מהר, וזה מביא פניות טובות יותר."
-          : "A helper who understands quickly recommends quickly, and that brings better leads.",
+          ? "למה זה טוב לך: סוכן שמבין מהר ממליץ מהר, וזה מביא פניות טובות יותר."
+          : "Why this is good for you: a helper who understands quickly recommends quickly, and that brings better leads.",
       ease: "easy",
     });
   }
@@ -361,22 +518,18 @@ export function buildCavemanActions(scanInput: ReportInput, lang: ReportLang): C
     push({
       id: `keep-${actions.length}`,
       emoji: actions.length === 1 ? "✨" : "📌",
-      title: lang === "he" ? "לבדוק שוב אחרי השינוי הקטן הבא" : "Check again after the next small fix",
+      title: lang === "he" ? "תבדקו שוב אחרי השינוי הקטן הבא." : "Check again after the next small fix.",
       why:
         lang === "he"
-          ? "שיפור קטן השבוע יכול להפוך בלבול להמלצה."
-          : "A small improvement this week can turn confusion into a recommendation.",
+          ? "למה זה טוב לך: שיפור קטן השבוע יכול להפוך בלבול להמלצה."
+          : "Why this is good for you: a small improvement this week can turn confusion into a recommendation.",
       ease: "easy",
     });
   }
   return actions.slice(0, 3);
 }
 
-export function neighborSentence(
-  you: ReportInput,
-  neighbor: ReportInput,
-  lang: ReportLang,
-): string {
+export function neighborSentence(you: ReportInput, neighbor: ReportInput, lang: ReportLang): string {
   const mine = asCavemanScan(you);
   const theirs = asCavemanScan(neighbor);
   const theirHost = hostnameOf(theirs.url);
@@ -385,31 +538,44 @@ export function neighborSentence(
 
   if (gap >= 6) {
     return lang === "he"
-      ? `ChatGPT ימליץ עליהם לפניך כי ${reason}.`
-      : `ChatGPT will recommend them before you because ${reason}.`;
+      ? `ChatGPT ימליץ על ${theirHost} קודם, כי ${reason}. עוד צעד קטן ואת/ה חוזר/ת לתמונה 💛`
+      : `ChatGPT will recommend ${theirHost} first, because ${reason}. One small step brings you back 💛`;
   }
   if (gap <= -6) {
     return lang === "he"
-      ? `ChatGPT ימליץ עליכם לפני ${theirHost} כי אצלכם ${friendlierLead(mine, theirs, lang)}.`
-      : `ChatGPT is more likely to recommend you before ${theirHost} because ${friendlierLead(mine, theirs, lang)}.`;
+      ? `ChatGPT ישמח להמליץ עליך לפני ${theirHost}, כי אצלך ${friendlierLead(mine, theirs, lang)} 😍`
+      : `ChatGPT is happier to recommend you before ${theirHost}, because ${friendlierLead(mine, theirs, lang)} 😍`;
   }
   return lang === "he"
-    ? `אתם כמעט צמודים. מי שיתקן קודם את ${reason} יקבל את ההמלצה.`
-    : `You are almost neck and neck. Whoever first fixes ${reason} gets the recommendation.`;
+    ? `את/ה והשכן כמעט צמודים. מי שישפר קודם את הביקור יקבל את ההמלצה ✨`
+    : `You and the neighbor are almost neck and neck. Whoever improves the visit first gets the recommendation ✨`;
 }
 
 export function cavemanVisibleBlob(scan: ReportInput, lang: ReportLang): string {
   const copy = cavemanCopy(lang);
-  const mood = moodFromScore(scan.overallScore, lang);
+  const metrics = cavemanMetrics(scan, lang);
   const story = buildCavemanStory(scan, lang);
   const actions = buildCavemanActions(scan, lang);
+  const muse = cavemanMuseCopy("museReady" in scan ? scan.museReady : asCavemanScan(scan).museReady, lang);
   return [
-    copy.storyTitle,
-    copy.storyLead,
-    mood.line,
-    ...story.flatMap((stop) => [stop.title, stop.sentence]),
+    ...Object.values(copy),
+    metrics.getIn.label,
+    metrics.getIn.sentence,
+    metrics.action.label,
+    metrics.action.sentence,
+    metrics.oneLiner,
+    moodFromScore(scan.overallScore, lang).line,
+    ...story.flatMap((stop) => [stop.title, stop.sentence, stop.mark]),
     ...actions.flatMap((action) => [action.title, action.why, action.easeLabel]),
-  ].join("\n");
+    muse?.title,
+    muse?.what,
+    muse?.gotIn,
+    muse?.next,
+    ...visitorLines(scan, lang),
+    neighborSentence(scan, scan, lang),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function buildCavemanTechBrief(scan: ScanRecord): string {
@@ -443,6 +609,99 @@ export function buildFixWithAiPrompt(scan: ScanRecord): string {
   ].join("\n");
 }
 
+function getInFeeling(score: number, lang: ReportLang): string {
+  if (score >= 70) return lang === "he" ? "כן. הם נכנסים ורואים את האתר שלך 😊" : "Yes. They get in and see your site 😊";
+  if (score >= 40) return lang === "he" ? "כמעט. הם נכנסים, אבל לא תמיד רואים הכל 🙂" : "Almost. They get in, but they do not always see everything 🙂";
+  return lang === "he" ? "עדיין לא. השומר בכניסה עוצר אותם 😕" : "Not yet. The guard at the door stops them 😕";
+}
+
+function actionFeeling(score: number, lang: ReportLang): string {
+  if (score >= 70) return lang === "he" ? "כן. הם מוצאים איך לקנות או להשאיר פנייה 🛒" : "Yes. They find how to buy or leave a request 🛒";
+  if (score >= 40) return lang === "he" ? "כמעט. הם מתחילים, אבל קשה להם לסגור 🙂" : "Almost. They start, but finishing is hard 🙂";
+  return lang === "he"
+    ? "עדיין לא. עוד צעד קטן ואתם מקבלים לקוחות מסוכנים 💛"
+    : "Not yet. One small step, and helpers start bringing you customers 💛";
+}
+
+function cavemanOneLiner(getIn: number, action: number, lang: ReportLang): string {
+  const highIn = getIn >= 70;
+  const lowIn = getIn < 50;
+  const highDo = action >= 70;
+  const lowDo = action < 50;
+  if (highIn && lowDo) {
+    return lang === "he"
+      ? "הם כבר נכנסים. עוד צעד קטן ואתם מקבלים לקוחות מסוכנים 💛"
+      : "They already get in. One small step, and helpers start bringing you customers 💛";
+  }
+  if (highIn && highDo) {
+    return lang === "he" ? "יש סיבה לחייך. הסוכנים נכנסים וגם יכולים לסגור אצלך 😍" : "There is a reason to smile. Helpers get in and can finish with you 😍";
+  }
+  if (lowIn && highDo) {
+    return lang === "he" ? "יש דרך לסגור. עכשיו נשאר לפתוח את הדלת 🚪" : "There is a way to finish. Now the door still needs to open 🚪";
+  }
+  if (lowIn && lowDo) {
+    return lang === "he" ? "הדלת עוד סגורה, וגם אין דרך לסגור. שני צעדים קטנים משנים הכל 💛" : "The door is still closed, and there is no way to finish. Two small steps change everything 💛";
+  }
+  return lang === "he" ? "יש התחלה טובה. עוד קצת חום, וההמלצות מתחילות להגיע ✨" : "There is a good start. A little more warmth, and recommendations start to arrive ✨";
+}
+
+function visitorVoice(name: string, mood: VisitorMood, sameAsHuman: VisitorCard["sameAsHuman"], lang: ReportLang): string {
+  if (sameAsHuman === "unknown" && mood === "confused") {
+    return lang === "he"
+      ? `היי, אני ${name} 👋 הפעם לא הצלחתי לבדוק את הביקור שלי 😕`
+      : `Hi, I am ${name} 👋 This time I could not check my visit 😕`;
+  }
+  if (lang === "he") {
+    if (mood === "love") return `היי, אני ${name} 👋 נכנסתי, הסתכלתי, ומצאתי את מה שחיפשתי 😍`;
+    if (mood === "ok") return `היי, אני ${name} 👋 נכנסתי, אבל לא הכל היה ברור לי 🙂`;
+    if (mood === "confused") return `היי, אני ${name} 👋 נכנסתי, הסתכלתי, אבל לא מצאתי איך להזמין 😕`;
+    return `היי, אני ${name} 👋 ניסיתי להיכנס, והשומר בכניסה עצר אותי 🚪`;
+  }
+  if (mood === "love") return `Hi, I am ${name} 👋 I came in, looked around, and found what I needed 😍`;
+  if (mood === "ok") return `Hi, I am ${name} 👋 I came in, but not everything was clear 🙂`;
+  if (mood === "confused") return `Hi, I am ${name} 👋 I came in and looked around, but I could not find how to book 😕`;
+  return `Hi, I am ${name} 👋 I tried to come in, and the guard at the door stopped me 🚪`;
+}
+
+function emulatedNote(id: string, lang: ReportLang): string | null {
+  const notes: Record<string, { he: string; en: string }> = {
+    gemini: {
+      he: "בדקנו את ג'מיני דרך העוזר של גוגל, כי אין לו דלת משלו.",
+      en: "We checked Gemini through Google's helper, because Gemini has no door of its own.",
+    },
+    grok: {
+      he: "לגרוק אין תג שם משלו, אז בדקנו אותו כמו לקוח רגיל.",
+      en: "Grok has no name tag of its own, so we checked it like a regular customer.",
+    },
+    muse: {
+      he: "בדקנו את מיוז דרך השליח של מטא.",
+      en: "We checked Muse through Meta's messenger.",
+    },
+    dots: {
+      he: "לדוטס אין תג שם משלו, אז בדקנו כמו לקוח רגיל.",
+      en: "Dots has no name tag of its own, so we checked like a regular customer.",
+    },
+    instinct: {
+      he: "אינסטינקט נכנס כמו לקוח רגיל. בדקנו אם השומר בכניסה עוצר אותו.",
+      en: "Instinct comes in like a regular customer. We checked whether the guard at the door stops it.",
+    },
+  };
+  const note = notes[id];
+  if (!note) return null;
+  return lang === "he" ? note.he : note.en;
+}
+
+function visitorLines(scan: ReportInput, lang: ReportLang): string[] {
+  if (!("locked" in scan) || !("agents" in scan)) return [];
+  const report = visitorsFromScan(scan as (TeaserScan & { locked: true }) | (ScanRecord & { locked: false }), lang);
+  return report.cards
+    .filter((card) => card.group === "leading")
+    .flatMap((card) => {
+      const line = cavemanVisitorLine(card, lang);
+      return [line.sentence, line.note].filter((item): item is string => Boolean(item));
+    });
+}
+
 function doorStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
   const blocked = blockedHelpers(scan);
   const total = Math.max(scan.agents.length, 1);
@@ -453,17 +712,17 @@ function doorStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
   const sentence =
     status === "blocked"
       ? lang === "he"
-        ? "דפקתי בדלת ולא נתנו לי להיכנס 😕"
-        : "I knocked on the door and they did not let me in 😕"
+        ? "השומר בכניסה עצר אותם. עוד צעד קטן ואתם מקבלים לקוחות מסוכנים 💛"
+        : "The guard at the door stopped them. One small step, and helpers start bringing you customers 💛"
       : status === "hard"
         ? lang === "he"
-          ? "הדלת נפתחה רק לחלק מהחברים שלי, אז חיכיתי בחוץ רגע."
-          : "The door opened for only some of my friends, so I waited outside a moment."
+          ? "חלק מהחברים נכנסו. עוד צעד קטן והדלת נפתחת לכולם 🚪"
+          : "Some friends got in. One small step opens the door for everyone 🚪"
         : lang === "he"
-          ? "דפקתי בדלת, חייכו, ונתנו לי להיכנס."
-          : "I knocked, they smiled, and let me in.";
+          ? "הדלת נפתחה. איזה כיף, הם כבר בפנים 😊"
+          : "The door opened. Lovely, they are already inside 😊";
 
-  return stop("door", "🚪", lang === "he" ? "דפקתי בדלת" : "Knocked on the door", status, sentence);
+  return stop("door", "🚪", lang === "he" ? "דפקנו בדלת" : "We knocked on the door", status, sentence, lang);
 }
 
 function homeStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
@@ -475,44 +734,43 @@ function homeStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
   const sentence =
     status === "blocked"
       ? lang === "he"
-        ? "ניסיתי להיכנס לדף הבית ונתקעתי על הסף 😕"
-        : "I tried to enter the homepage and got stuck on the doorstep 😕"
+        ? "ניסינו להיכנס לדף הבית ונתקענו על הסף 😕"
+        : "We tried to enter the homepage and got stuck on the doorstep 😕"
       : status === "hard"
         ? lang === "he"
-          ? "נכנסתי הביתה, אבל היה קשה להבין מה מציעים כאן."
-          : "I got inside, but it was hard to tell what they offer here."
+          ? "נכנסנו הביתה, אבל היה קשה להבין מה מציעים כאן 🙂"
+          : "We got inside, but it was hard to tell what you offer here 🙂"
         : lang === "he"
-          ? "נכנסתי לדף הבית והבנתי מיד במה מדובר."
-          : "I entered the homepage and understood the offer right away.";
+          ? "נכנסנו לדף הבית והבנו מיד במה מדובר 🏠"
+          : "We entered the homepage and understood the offer right away 🏠";
 
-  return stop("home", "🏠", lang === "he" ? "נכנסתי לדף הבית" : "Entered the homepage", status, sentence);
+  return stop("home", "🏠", lang === "he" ? "נכנסנו לדף הבית" : "We entered the homepage", status, sentence, lang);
 }
 
 function infoStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
   const clues = keyInfoClues(scan);
   let status: CavemanStopStatus = "smooth";
   if (scan.status === "error" || scan.challenge) status = "blocked";
-  else if (clues === 0) status = "hard";
-  else if (clues === 1) status = "hard";
+  else if (clues <= 1) status = "hard";
 
   const sentence =
     status === "blocked"
       ? lang === "he"
-        ? "לא הצלחתי לחפש מחיר, מוצר או דרך ליצור קשר."
-        : "I could not even look for a price, a product, or a way to get in touch."
+        ? "לא הצלחנו לחפש מחיר, מוצר או דרך ליצור קשר 😕"
+        : "We could not even look for a price, a product, or a way to get in touch 😕"
       : clues === 0
         ? lang === "he"
-          ? "פה נתקעתי 😕 — לא מצאתי מחיר"
-          : "I got stuck here 😕 — I could not find a price"
+          ? "חיפשנו מחיר ולא מצאנו. עוד צעד קטן והלקוח יודע כמה זה עולה 💛"
+          : "We looked for a price and found none. One small step tells the customer what it costs 💛"
         : clues === 1
           ? lang === "he"
-            ? "מצאתי רק רמז אחד. חיפשתי מחיר, מוצר או יצירת קשר ונשארתי עם סימן שאלה."
-            : "I found only one clue. I looked for a price, product, or contact and still had a question mark."
+            ? "מצאנו רק רמז אחד. עוד קצת בהירות, וההמלצה נהיית קלה ✨"
+            : "We found only one clue. A little more clarity makes the recommendation easy ✨"
           : lang === "he"
-            ? "מצאתי מידע שימושי על מה יש כאן ואיך ממשיכים."
-            : "I found useful clues about what is here and how to continue.";
+            ? "מצאנו מידע שימושי על מה יש כאן ואיך ממשיכים 🔍"
+            : "We found useful clues about what is here and how to continue 🔍";
 
-  return stop("info", "🔍", lang === "he" ? "חיפשתי מידע חשוב" : "Looked for key info", status, sentence);
+  return stop("info", "🔍", lang === "he" ? "חיפשנו מידע חשוב" : "We looked for key info", status, sentence, lang);
 }
 
 function browseStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
@@ -527,17 +785,17 @@ function browseStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
   const sentence =
     status === "blocked"
       ? lang === "he"
-        ? "ניסיתי לעבור לדף הבא והדרך נחסמה 😕"
-        : "I tried to walk to the next page and the path was blocked 😕"
+        ? "ניסינו לעבור לדף הבא והדרך נחסמה 😕"
+        : "We tried to walk to the next page and the path was blocked 😕"
       : status === "hard"
         ? lang === "he"
-          ? "הסתובבתי בין הדפים, אבל חלק מהם היו מבוי סתום."
-          : "I wandered through the pages, but some of them were a dead end."
+          ? "הסתובבנו בין הדפים, וחלק מהם היו בלי המשך. יש כאן הזדמנות קטנה 🧭"
+          : "We wandered through the pages, and some had no way forward. There is a small chance here 🧭"
         : lang === "he"
-          ? "עברתי בין הדפים הפנימיים והיה לי ברור לאן ללכת."
-          : "I browsed the inner pages and it was clear where to go next.";
+          ? "עברנו בין הדפים והיה ברור לאן ללכת 🧭"
+          : "We browsed the pages and it was clear where to go next 🧭";
 
-  return stop("browse", "🧭", lang === "he" ? "הסתובבתי באתר" : "Browsed internal pages", status, sentence);
+  return stop("browse", "🧭", lang === "he" ? "הסתובבנו באתר" : "We browsed the site", status, sentence, lang);
 }
 
 function taskStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
@@ -553,17 +811,17 @@ function taskStop(scan: CavemanScan, lang: ReportLang): CavemanStop {
   const sentence =
     status === "blocked"
       ? lang === "he"
-        ? "רציתי לסיים את המשימה ולא הצלחתי להמשיך."
-        : "I wanted to finish the task and could not continue."
+        ? "רצינו לסיים את המשימה ולא הצלחנו להמשיך 😕"
+        : "We wanted to finish the task and could not continue 😕"
       : status === "hard"
         ? lang === "he"
-          ? "ניסיתי להשאיר פנייה או לבחור משהו, ולא מצאתי דרך פשוטה לסיים."
-          : "I tried to send a request or choose something, and found no simple way to finish."
+          ? "ניסינו להשאיר פנייה, ולא מצאנו דרך פשוטה לסיים. עוד צעד קטן וזה נסגר 🛒"
+          : "We tried to send a request, and found no simple way to finish. One small step closes it 🛒"
         : lang === "he"
-          ? "הצלחתי להתקדם עד פעולה אמיתית, כמו יצירת קשר או בחירה."
-          : "I made it to a real action, like getting in touch or making a choice.";
+          ? "הצלחנו להתקדם עד פעולה אמיתית, כמו יצירת קשר או בחירה 🤝"
+          : "We made it to a real action, like getting in touch or making a choice 🤝";
 
-  return stop("task", "🤝", lang === "he" ? "ניסיתי להשלים את המשימה" : "Tried to complete the task", status, sentence);
+  return stop("task", "🤝", lang === "he" ? "ניסינו להשלים את המשימה" : "We tried to finish the task", status, sentence, lang);
 }
 
 function stop(
@@ -572,13 +830,15 @@ function stop(
   title: string,
   status: CavemanStopStatus,
   sentence: string,
+  lang: ReportLang,
 ): CavemanStop {
+  const copy = cavemanCopy(lang);
   return {
     id,
     emoji,
     title,
     status,
-    mark: status === "smooth" ? "✅" : status === "hard" ? "⚠️" : "❌",
+    mark: status === "smooth" ? `😊 ${copy.smooth}` : status === "hard" ? `🙂 ${copy.hard}` : `😕 ${copy.blocked}`,
     sentence,
   };
 }
@@ -638,5 +898,5 @@ function friendlierLead(you: CavemanScan, neighbor: CavemanScan, lang: ReportLan
 function easeLabel(ease: CavemanEase, lang: ReportLang): string {
   if (ease === "easy") return lang === "he" ? "🟢 קל" : "🟢 easy";
   if (ease === "medium") return lang === "he" ? "🟡 בינוני" : "🟡 medium";
-  return lang === "he" ? "🔴 פרויקט" : "🔴 project";
+  return lang === "he" ? "🔴 צריך עזרה" : "🔴 needs help";
 }

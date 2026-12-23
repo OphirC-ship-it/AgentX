@@ -1,5 +1,6 @@
 "use client";
 
+import { cavemanMuseCopy } from "@/lib/caveman-report";
 import { localizeMuseReport } from "@/lib/muse-ready";
 import type { ReportLang } from "@/lib/report-mode";
 import type { ScanRecord, TeaserScan } from "@/lib/types";
@@ -16,6 +17,20 @@ export function MuseReadyCard({
   variant: "agent" | "caveman";
 }) {
   if (!scan.museReady) return null;
+
+  if (variant === "caveman") {
+    const copy = cavemanMuseCopy(scan.museReady, lang);
+    if (!copy) return null;
+    return (
+      <section className="muse-ready glass-panel p-5 sm:p-6" dir={lang === "he" ? "rtl" : "ltr"} lang={lang}>
+        <p className="text-sm font-semibold text-[#f58220]">{copy.title}</p>
+        <p className="mt-3 text-base leading-7 text-white">{copy.what}</p>
+        <p className="mt-3 text-base leading-7 text-[#d5deea]">{copy.gotIn}</p>
+        <p className="mt-3 text-base leading-7 text-white">{copy.next}</p>
+      </section>
+    );
+  }
+
   const report = localizeMuseReport(scan.museReady, lang);
   const playbook = report.playbook;
   const title = lang === "he" ? "מוכן למיוז" : "Ready for Muse";
@@ -31,7 +46,7 @@ export function MuseReadyCard({
       <p className="mt-3 text-base leading-7 text-[#d5deea]">{lead}</p>
       <p className="mt-3 text-base leading-7 text-white">{report.shortInstruction}</p>
       <p className="mt-3 text-sm leading-6 text-[#94A3B8]">{report.honesty}</p>
-      {variant === "agent" && !scan.locked ? (
+      {!scan.locked ? (
         <details className="mt-4 rounded-2xl border border-[#1E293B] bg-[#111C33] p-4">
           <summary className="cursor-pointer text-sm font-semibold text-[#22D3EE]">
             {lang === "he" ? "הוראות מלאות לצוות" : "Full steps for the technical team"}

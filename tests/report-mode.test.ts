@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { moodFromScore, buildCavemanStory, cavemanVisibleBlob, CAVEMAN_JARGON } from "@/lib/caveman-report";
+import {
+  moodFromScore,
+  buildCavemanStory,
+  buildCavemanActions,
+  cavemanMetrics,
+  cavemanMuseCopy,
+  cavemanVisibleBlob,
+  cavemanVisitorLine,
+  CAVEMAN_JARGON,
+} from "@/lib/caveman-report";
 import { resolveReportLang, resolveReportMode } from "@/lib/report-mode";
 import { scanPath } from "@/lib/scan-path";
 import { buildVisitorReport } from "@/lib/visitors";
@@ -25,10 +34,10 @@ describe("report mode", () => {
 
 describe("caveman copy", () => {
   it("maps scores onto warm mood faces", () => {
-    expect(moodFromScore(90, "he")).toMatchObject({ face: "😍", line: "סוכנים מתים עלייך" });
+    expect(moodFromScore(90, "he")).toMatchObject({ face: "😍", line: "מרגישים בבית" });
     expect(moodFromScore(70, "en").face).toBe("🙂");
-    expect(moodFromScore(50, "he").face).toBe("😬");
-    expect(moodFromScore(20, "en").line).toBe("They cannot get in");
+    expect(moodFromScore(50, "he").face).toBe("😕");
+    expect(moodFromScore(20, "en").line).toBe("They get stuck at the door");
   });
 
   it("keeps the visible caveman story free of technical jargon", () => {
@@ -39,13 +48,58 @@ describe("caveman copy", () => {
       status: "ok" as const,
       error: null,
       overallScore: 72,
+      getInScore: 86,
+      actionScore: 9,
       subScores: { access: 80, readability: 70, metadata: 60, discovery: 50, policy: 70 },
       agents: [{ id: "chatgpt-user", name: "ChatGPT-User", status: "Works" as const, summary: "ok" }],
       actionability: { formCount: 1, inputCount: 2, submitCount: 1, mailto: [], tel: [], summary: "A contact form is present." },
+      museReady: {
+        vendorId: "imperva" as const,
+        vendorName: "Imperva",
+        evidence: [],
+        extraVendors: [],
+        botManagementPresent: true,
+        challengeSeen: true,
+        profileMismatch: false,
+        leadUrl: null,
+        flowOpen: null,
+        profiles: [],
+        shortInstruction: "ב-Imperva: Application → Websites → Website Settings → Security",
+        verdict: "Imperva: הופיע מסך בדיקה",
+        honesty: "We cannot sign requests as Muse.",
+        playbook: {
+          vendorId: "imperva" as const,
+          vendorName: "Imperva",
+          shortHe: "ב-Imperva",
+          shortEn: "In Imperva",
+          steps: ["Open Security"],
+          keepOn: ["Bad bots"],
+          verify: ["Check again"],
+          docs: [],
+          menuCertain: true,
+        },
+        getInPenalty: 12,
+      },
     };
     const blob = cavemanVisibleBlob(scan, "he");
     expect(blob).not.toMatch(CAVEMAN_JARGON);
+    expect(cavemanVisibleBlob(scan, "en")).not.toMatch(CAVEMAN_JARGON);
+    expect(blob).toContain("הסוכנים נכנסים? 🚪");
+    expect(blob).toContain("הסוכנים מצליחים לקנות/לסגור? 🛒");
+    expect(blob).toContain("היי, אני ChatGPT 👋");
+    expect(blob).toContain("מיוז הוא העוזר החכם של מטא שקונה בשביל אנשים");
+    expect(blob).toContain("תעבירו לאיש הטכני שלכם 👉");
+    expect(blob).toContain("🔴 צריך עזרה");
+    expect(blob).not.toContain("Imperva");
+    expect(blob).not.toContain("Application →");
     expect(buildCavemanStory(scan, "he")).toHaveLength(5);
+    expect(cavemanMetrics(scan, "he").action.sentence).toContain("עוד צעד קטן");
+    expect(buildCavemanActions(scan, "he").some((action) => action.easeLabel === "🔴 צריך עזרה")).toBe(true);
+    expect(cavemanMuseCopy(scan.museReady, "he")?.next).toContain("תעבירו לאיש הטכני שלכם 👉");
+    expect(
+      cavemanVisitorLine({ id: "chatgpt", name: "ChatGPT", mood: "confused", sameAsHuman: "partial" }, "he").sentence,
+    ).toBe("היי, אני ChatGPT 👋 נכנסתי, הסתכלתי, אבל לא מצאתי איך להזמין 😕");
+    expect(cavemanVisitorLine({ id: "grok", name: "Grok", mood: "ok", sameAsHuman: "yes" }, "he").note).toMatch(/לקוח רגיל/);
   });
 });
 

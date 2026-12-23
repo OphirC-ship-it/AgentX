@@ -71,7 +71,7 @@ export function CavemanReport({
             unoptimized
           />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[#f58220]">הסוכן ואיש המערות</p>
+            <p className="text-sm font-semibold text-[#f58220]">{copy.chromeLead}</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{copy.storyTitle}</h2>
             <p className="mt-3 text-base leading-7 text-[#d5deea]">{copy.storyLead}</p>
             <p className="mt-2 text-sm text-[#94A3B8]">{hostnameOf(scan.url)}</p>
@@ -86,7 +86,7 @@ export function CavemanReport({
       <WhoVisited scan={scan} lang={lang} variant="caveman" />
 
       <section className="glass-panel p-5 sm:p-6">
-        <h3 className="text-xl font-semibold tracking-tight">{copy.storyTitle}</h3>
+        <h3 className="text-xl font-semibold tracking-tight">{copy.visitTitle}</h3>
         <ol className="caveman-timeline mt-5">
           {story.map((stop, index) => (
             <li key={stop.id} className="caveman-stop" style={{ animationDelay: `${index * 80}ms` }}>
@@ -96,9 +96,7 @@ export function CavemanReport({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-white">{stop.title}</p>
-                  <span className={`caveman-mark caveman-mark-${stop.status}`}>
-                    {stop.mark} {stop.status === "smooth" ? copy.smooth : stop.status === "hard" ? copy.hard : copy.blocked}
-                  </span>
+                  <span className={`caveman-mark caveman-mark-${stop.status}`}>{stop.mark}</span>
                 </div>
                 <p className="mt-2 text-base leading-7 text-[#d5deea]">{stop.sentence}</p>
               </div>
@@ -122,7 +120,7 @@ export function CavemanReport({
                 href={`/sign-in?returnTo=${encodeURIComponent(scanPath(scan.id, scan.url, { mode: "caveman", lang }))}`}
                 className="btn btn-ghost"
               >
-                Demo Sign-In
+                {copy.demoSignIn}
               </Link>
             ) : null}
           </div>
@@ -150,9 +148,10 @@ export function CavemanReport({
           </section>
 
           <NeighborCard scan={scan} lang={lang} />
-          <TechExport scan={scan as ScanRecord & { locked: false }} lang={lang} />
         </>
       )}
+
+      <CloserCard scan={scan} lang={lang} locked={locked} />
     </div>
   );
 }
@@ -182,7 +181,7 @@ function NeighborCard({ scan, lang }: { scan: ReportScan; lang: ReportLang }) {
         scanToken?: string;
       };
       if (!response.ok || !data.id || !data.scanToken) {
-        throw new Error(data.error || (lang === "he" ? "לא הצלחנו לבדוק את השכן." : "Could not check the neighbor."));
+        throw new Error(data.error || copy.neighborError);
       }
       cacheScan({
         id: data.id,
@@ -226,7 +225,7 @@ function NeighborCard({ scan, lang }: { scan: ReportScan; lang: ReportLang }) {
       });
     } catch (err) {
       setNeighbor(null);
-      setError(err instanceof Error ? err.message : lang === "he" ? "לא הצלחנו לבדוק את השכן." : "Could not check the neighbor.");
+      setError(err instanceof Error ? err.message : copy.neighborError);
     } finally {
       setPending(false);
     }
@@ -283,43 +282,95 @@ function FaceScore({
 }) {
   return (
     <article className="rounded-2xl border border-[#1E293B] bg-[#111C33] p-4 text-center">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#22D3EE]">{label}</p>
+      <p className="text-xs font-semibold text-[#f58220]">{label}</p>
       <p className="mt-1 truncate text-sm text-[#94A3B8]">{host}</p>
       <p className="caveman-face mt-3 text-5xl">{face}</p>
       <p className="mt-2 font-semibold text-white">{line}</p>
-      <p className="mt-1 text-sm text-[#94A3B8]">{score}/100</p>
+      <p className="caveman-score mt-1">{score}</p>
     </article>
   );
 }
 
-function TechExport({ scan, lang }: { scan: ScanRecord & { locked: false }; lang: ReportLang }) {
+function CloserCard({ scan, lang, locked }: { scan: ReportScan; lang: ReportLang; locked: boolean }) {
   const copy = cavemanCopy(lang);
   const [toast, setToast] = useState<string | null>(null);
 
-  async function copyText(value: string) {
+  async function copyText(value: string, done = copy.copied) {
     try {
       await navigator.clipboard.writeText(value);
-      setToast(copy.copied);
+      setToast(done);
       window.setTimeout(() => setToast(null), 1800);
     } catch {
-      setToast(lang === "he" ? "לא הצלחנו להעתיק." : "Could not copy.");
+      setToast(copy.copyFailed);
     }
   }
 
+  async function shareStory() {
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: copy.storyTitle, text: copy.closer, url });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    await copyText(url, copy.shared);
+  }
+
+  function sendToTech() {
+    document.getElementById("caveman-tech-note")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
-    <section className="glass-panel p-5 sm:p-6">
+    <>
+      <section className="caveman-closer glass-panel p-5 text-center sm:p-6">
+        <p className="text-2xl font-semibold leading-8 text-white">{copy.closer}</p>
+        <p className="mt-3 text-base leading-7 text-[#d5deea]">{copy.closerLead}</p>
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <button className="btn btn-primary" type="button" onClick={() => void shareStory()}>
+            {copy.share}
+          </button>
+          {locked ? null : (
+            <button className="btn btn-ghost" type="button" onClick={sendToTech}>
+              {copy.sendTech}
+            </button>
+          )}
+        </div>
+        {toast ? <p className="mt-3 text-sm text-[#f58220]">{toast}</p> : null}
+      </section>
+      {locked ? null : <TechExport scan={scan as ScanRecord & { locked: false }} lang={lang} onCopy={copyText} toast={toast} />}
+    </>
+  );
+}
+
+function TechExport({
+  scan,
+  lang,
+  onCopy,
+  toast,
+}: {
+  scan: ScanRecord & { locked: false };
+  lang: ReportLang;
+  onCopy: (value: string) => Promise<void>;
+  toast: string | null;
+}) {
+  const copy = cavemanCopy(lang);
+
+  return (
+    <section id="caveman-tech-note" className="glass-panel p-5 sm:p-6">
       <h3 className="text-xl font-semibold tracking-tight">{copy.techTitle}</h3>
       <p className="mt-2 text-sm leading-6 text-[#d5deea]">{copy.techLead}</p>
       <div className="mt-5 flex flex-col gap-3">
         <DownloadPdfButton scan={scan} label={copy.downloadPdf} />
-        <button className="btn btn-ghost" type="button" onClick={() => void copyText(window.location.href)}>
+        <button className="btn btn-ghost" type="button" onClick={() => void onCopy(window.location.href)}>
           {copy.copyLink}
         </button>
         <button
           className="btn btn-ghost"
           type="button"
           onClick={() =>
-            void copyText(
+            void onCopy(
               `${buildCavemanTechBrief(scan)}\n\nWho visited you\n${visitorTechBrief(visitorsFromScan(scan, "en"))}${
                 scan.museReady ? `\n\n${museTechBrief(scan.museReady)}` : ""
               }`,
@@ -328,11 +379,11 @@ function TechExport({ scan, lang }: { scan: ScanRecord & { locked: false }; lang
         >
           {copy.copyBrief}
         </button>
-        <button className="btn btn-ghost" type="button" onClick={() => void copyText(buildFixWithAiPrompt(scan))}>
+        <button className="btn btn-ghost" type="button" onClick={() => void onCopy(buildFixWithAiPrompt(scan))}>
           {copy.copyPrompt}
         </button>
       </div>
-      {toast ? <p className="mt-3 text-sm text-[#22D3EE]">{toast}</p> : null}
+      {toast ? <p className="mt-3 text-sm text-[#f58220]">{toast}</p> : null}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { actionSentence, readinessFromScan } from "@/lib/readiness";
-import { moodFromScore } from "@/lib/caveman-report";
+import { cavemanMetrics } from "@/lib/caveman-report";
 import type { ReportLang } from "@/lib/report-mode";
 import type { ScanRecord, TeaserScan } from "@/lib/types";
 
@@ -18,8 +18,6 @@ export function ReadinessHero({
 }) {
   const readiness = readinessFromScan(scan);
   const oneLiner = lang === "he" ? readiness.oneLinerHe : readiness.oneLinerEn;
-  const getInMood = moodFromScore(readiness.getIn, lang);
-  const actionMood = moodFromScore(readiness.action, lang);
   const getInLabel = lang === "he" ? "נכנסים בקלות" : "Agents can get in";
   const actionLabel = lang === "he" ? "יכולים לעשות אצלך דברים" : "Agents can get things done";
   const getInSentence =
@@ -37,16 +35,14 @@ export function ReadinessHero({
   const actionCopy = actionSentence(scan, lang);
 
   if (variant === "caveman") {
+    const metrics = cavemanMetrics(scan, lang);
     return (
       <section className="readiness-hero glass-panel p-5 sm:p-6" dir={lang === "he" ? "rtl" : "ltr"}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FaceMetric face="😍" label={getInLabel} mood={getInMood.face} sentence={getInSentence} score={readiness.getIn} />
-          <FaceMetric face="🤝" label={actionLabel} mood={actionMood.face} sentence={actionCopy} score={readiness.action} />
+          <FaceMetric metric={metrics.getIn} />
+          <FaceMetric metric={metrics.action} />
         </div>
-        <p className="mt-5 text-center text-lg font-semibold leading-7 text-white">{oneLiner}</p>
-        <p className="mt-2 text-center text-sm text-[#94A3B8]">
-          {lang === "he" ? `ציון משולב ${readiness.overall}/100` : `Combined score ${readiness.overall}/100`}
-        </p>
+        <p className="mt-5 text-center text-lg font-semibold leading-7 text-white">{metrics.oneLiner}</p>
       </section>
     );
   }
@@ -96,29 +92,15 @@ function MetricCard({ emoji, label, score, sentence }: { emoji: string; label: s
   );
 }
 
-function FaceMetric({
-  face,
-  label,
-  mood,
-  sentence,
-  score,
-}: {
-  face: string;
-  label: string;
-  mood: string;
-  sentence: string;
-  score: number;
-}) {
+function FaceMetric({ metric }: { metric: { label: string; face: string; sentence: string; score: number } }) {
   return (
     <article className="rounded-2xl border border-[#1E293B] bg-[#111C33] p-4 text-center">
-      <p className="text-sm font-semibold text-[#f58220]">
-        {face} {label}
-      </p>
+      <p className="text-sm font-semibold text-[#f58220]">{metric.label}</p>
       <p className="caveman-face mt-3" aria-hidden="true">
-        {mood}
+        {metric.face}
       </p>
-      <p className="mt-3 text-base leading-7 text-white">{sentence}</p>
-      <p className="mt-2 text-sm text-[#94A3B8]">{score}/100</p>
+      <p className="mt-3 text-base leading-7 text-white">{metric.sentence}</p>
+      <p className="caveman-score mt-2">{metric.score}</p>
     </article>
   );
 }

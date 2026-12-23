@@ -1,5 +1,6 @@
 "use client";
 
+import { cavemanCopy, cavemanVisitorLine } from "@/lib/caveman-report";
 import { visitorsFromScan, type VisitorCard } from "@/lib/visitors";
 import type { ReportLang } from "@/lib/report-mode";
 import type { ScanRecord, TeaserScan } from "@/lib/types";
@@ -18,40 +19,53 @@ export function WhoVisited({
   const report = visitorsFromScan(scan, lang);
   const leading = report.cards.filter((card) => card.group === "leading");
   const also = report.cards.filter((card) => card.group === "also");
-  const title = lang === "he" ? "מי ביקר אצלכם" : "Who visited you";
-  const lead =
-    lang === "he"
+  const caveman = variant === "caveman";
+  const copy = cavemanCopy(lang);
+  const title = caveman ? copy.whoTitle : lang === "he" ? "מי ביקר אצלכם" : "Who visited you";
+  const lead = caveman
+    ? copy.whoLead
+    : lang === "he"
       ? "כל כרטיס מראה איך הסוכן חווה את האתר, לפי בדיקה אמיתית של הזהות שלו."
       : "Each card shows how that agent experienced the site, from a real check of its identity.";
   const alsoTitle = lang === "he" ? "וגם מי שכבר בדקנו" : "And the identities we already check";
   const detailsLabel = lang === "he" ? "פתיחת הפרטים" : "Open details";
 
   return (
-    <section className={`who-visited ${variant === "caveman" ? "who-visited-caveman" : ""}`} dir={lang === "he" ? "rtl" : "ltr"} lang={lang}>
+    <section className={`who-visited ${caveman ? "who-visited-caveman" : ""}`} dir={lang === "he" ? "rtl" : "ltr"} lang={lang}>
       <div className="glass-panel p-5 sm:p-6">
         <h3 className="text-xl font-semibold tracking-tight text-white">{title}</h3>
         <p className="mt-2 text-sm leading-6 text-[#d5deea]">{lead}</p>
         <div className="who-visited-grid mt-5">
           {leading.map((card) => (
-            <VisitorCardView key={card.id} card={card} detailsLabel={detailsLabel} showDetails={!scan.locked && variant === "agent"} />
+            <VisitorCardView
+              key={card.id}
+              card={card}
+              lang={lang}
+              caveman={caveman}
+              detailsLabel={detailsLabel}
+              showDetails={!scan.locked && !caveman}
+            />
           ))}
         </div>
-        <h4 className="mt-6 text-base font-semibold text-white">{alsoTitle}</h4>
-        <div className="who-visited-grid mt-3">
-          {also.map((card) => (
-            <VisitorCardView key={card.id} card={card} detailsLabel={detailsLabel} showDetails={!scan.locked && variant === "agent"} />
-          ))}
-        </div>
-        {!scan.locked && variant === "caveman" ? (
-          <details className="who-visited-tech mt-5">
-            <summary>{detailsLabel}</summary>
-            <div className="mt-3 space-y-3">
-              {report.cards.map((card) => (
-                <TechBlock key={card.id} card={card} />
+        {caveman ? (
+          <p className="mt-5 text-sm leading-6 text-[#d5deea]">{copy.whoMore}</p>
+        ) : (
+          <>
+            <h4 className="mt-6 text-base font-semibold text-white">{alsoTitle}</h4>
+            <div className="who-visited-grid mt-3">
+              {also.map((card) => (
+                <VisitorCardView
+                  key={card.id}
+                  card={card}
+                  lang={lang}
+                  caveman={false}
+                  detailsLabel={detailsLabel}
+                  showDetails={!scan.locked}
+                />
               ))}
             </div>
-          </details>
-        ) : null}
+          </>
+        )}
       </div>
     </section>
   );
@@ -59,13 +73,18 @@ export function WhoVisited({
 
 function VisitorCardView({
   card,
+  lang,
+  caveman,
   detailsLabel,
   showDetails,
 }: {
   card: VisitorCard;
+  lang: ReportLang;
+  caveman: boolean;
   detailsLabel: string;
   showDetails: boolean;
 }) {
+  const line = caveman ? cavemanVisitorLine(card, lang) : null;
   return (
     <article className={`who-card who-card-${card.mood}`}>
       <div className="flex items-start justify-between gap-3">
@@ -75,16 +94,22 @@ function VisitorCardView({
           </span>
           <div className="min-w-0">
             <p className="truncate font-semibold text-white">{card.name}</p>
-            <p className="truncate text-xs text-[#94A3B8]">{card.vendor}</p>
+            {caveman ? null : <p className="truncate text-xs text-[#94A3B8]">{card.vendor}</p>}
           </div>
         </div>
         <span className="who-face" aria-hidden="true">
           {card.face}
         </span>
       </div>
-      <p className="mt-3 text-base leading-7 text-white">{card.sentence}</p>
-      <p className="mt-2 text-sm leading-6 text-[#d5deea]">{card.sameAsHumanLabel}</p>
-      {card.identityNote ? <p className="mt-2 text-xs leading-5 text-[#94A3B8]">{card.identityNote}</p> : null}
+      <p className="mt-3 text-base leading-7 text-white">{line?.sentence ?? card.sentence}</p>
+      {caveman ? (
+        line?.note ? <p className="mt-2 text-sm leading-6 text-[#d5deea]">{line.note}</p> : null
+      ) : (
+        <>
+          <p className="mt-2 text-sm leading-6 text-[#d5deea]">{card.sameAsHumanLabel}</p>
+          {card.identityNote ? <p className="mt-2 text-xs leading-5 text-[#94A3B8]">{card.identityNote}</p> : null}
+        </>
+      )}
       {showDetails && card.tech ? (
         <details className="who-visited-tech mt-3">
           <summary>{detailsLabel}</summary>

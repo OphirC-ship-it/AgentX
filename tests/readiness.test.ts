@@ -271,6 +271,7 @@ describe("instinct and weekly actions", () => {
     const caveman = buildCavemanActions({ ...scan, locked: false }, "he");
     expect(caveman.some((action) => action.id === "finish-job")).toBe(true);
     expect(cavemanVisibleBlob({ ...scan, locked: false }, "he")).not.toMatch(CAVEMAN_JARGON);
+    expect(cavemanVisibleBlob({ ...scan, locked: false }, "en")).not.toMatch(CAVEMAN_JARGON);
   });
 
   it("finds a same-origin lead path and a structured booking link", () => {
