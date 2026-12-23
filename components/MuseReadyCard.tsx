@@ -1,6 +1,6 @@
 "use client";
 
-import { localizeMuseReport, museTechBrief } from "@/lib/muse-ready";
+import { localizeMuseReport } from "@/lib/muse-ready";
 import type { ReportLang } from "@/lib/report-mode";
 import type { ScanRecord, TeaserScan } from "@/lib/types";
 
@@ -17,6 +17,7 @@ export function MuseReadyCard({
 }) {
   if (!scan.museReady) return null;
   const report = localizeMuseReport(scan.museReady, lang);
+  const playbook = report.playbook;
   const title = lang === "he" ? "מוכן למיוז" : "Ready for Muse";
   const lead =
     lang === "he"
@@ -35,7 +36,49 @@ export function MuseReadyCard({
           <summary className="cursor-pointer text-sm font-semibold text-[#22D3EE]">
             {lang === "he" ? "הוראות מלאות לצוות" : "Full steps for the technical team"}
           </summary>
-          <pre className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#d5deea]">{museTechBrief(report)}</pre>
+          <div className="mt-3 space-y-4 text-left text-sm leading-6 text-[#d5deea]" dir="ltr" lang="en">
+            <p>
+              {playbook.menuCertain
+                ? "The menu path below is taken from the vendor's current public docs."
+                : "The vendor's public docs do not publish one fixed click-path for every account. Follow the setting named below and the linked docs."}
+            </p>
+            <div>
+              <p className="font-semibold text-white">What to do</p>
+              <ol className="mt-2 list-decimal space-y-2 pl-5">
+                {playbook.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </div>
+            <div>
+              <p className="font-semibold text-white">What not to turn off</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {playbook.keepOn.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="font-semibold text-white">How to verify</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {playbook.verify.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="font-semibold text-white">Docs</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {playbook.docs.map((doc) => (
+                  <li key={doc.url}>
+                    <a className="text-[#22D3EE] underline" href={doc.url} target="_blank" rel="noreferrer">
+                      {doc.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </details>
       ) : null}
     </section>

@@ -188,6 +188,7 @@ describe("muse vendor playbooks", () => {
       expect(playbook.verify.length).toBeGreaterThan(0);
       expect(playbook.docs.every((doc) => doc.url.startsWith("https://"))).toBe(true);
       expect(playbook.shortHe.length).toBeGreaterThan(10);
+    expect(playbook.shortHe.split("\u2066").length).toBe(playbook.shortHe.split("\u2069").length);
     }
     expect(MUSE_PLAYBOOKS.cloudflare.steps.join(" ")).toMatch(/Security > Settings/);
     expect(MUSE_PLAYBOOKS.cloudflare.steps.join(" ")).toMatch(/Bot Fight Mode cannot be skipped/);

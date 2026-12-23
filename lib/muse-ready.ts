@@ -77,7 +77,7 @@ export const MUSE_PLAYBOOKS: Record<MuseVendorId, MusePlaybook> = {
   cloudflare: {
     vendorId: "cloudflare",
     vendorName: "Cloudflare",
-    shortHe: "ב-Cloudflare: Security → Settings → סננו Bot traffic, ואשרו Verified bots ואת מדיניות Agents.",
+    shortHe: "ב-Cloudflare: \u2066Security → Settings\u2069, סננו \u2066Bot traffic\u2069, ואשרו \u2066Verified bots\u2069 ואת מדיניות \u2066Agents\u2069.",
     shortEn: "In Cloudflare: Security → Settings, filter Bot traffic, and allow Verified bots and the Agents policy.",
     menuCertain: true,
     steps: [
@@ -109,7 +109,7 @@ export const MUSE_PLAYBOOKS: Record<MuseVendorId, MusePlaybook> = {
   akamai: {
     vendorId: "akamai",
     vendorName: "Akamai",
-    shortHe: "ב-Akamai: ב-Bot & Agent Control הגדירו Allow לקטגוריית AI fetchers and agents. השאירו הגנה על בוטים לא מזוהים.",
+    shortHe: "ב-Akamai: ב-\u2066Bot & Agent Control\u2069 הגדירו \u2066Allow\u2069 לקטגוריית \u2066AI fetchers and agents\u2069. השאירו הגנה על בוטים לא מזוהים.",
     shortEn: "In Akamai Bot & Agent Control, set AI fetchers and agents to Allow, and keep protection on for unidentified bots.",
     menuCertain: false,
     steps: [
@@ -138,7 +138,7 @@ export const MUSE_PLAYBOOKS: Record<MuseVendorId, MusePlaybook> = {
   aws: {
     vendorId: "aws",
     vendorName: "AWS WAF",
-    shortHe: "ב-AWS WAF: ב-protection pack הוסיפו Bot Control בגרסה שתומכת ב-Web Bot Auth, ואשרו את התווית verified.",
+    shortHe: "ב-AWS WAF: ב-\u2066protection pack\u2069 הוסיפו \u2066Bot Control\u2069 בגרסה שתומכת ב-\u2066Web Bot Auth\u2069, ואשרו את התווית \u2066verified\u2069.",
     shortEn: "In AWS WAF, open the protection pack, add Bot Control on a version that supports Web Bot Auth, and allow the verified label.",
     menuCertain: true,
     steps: [
@@ -166,7 +166,7 @@ export const MUSE_PLAYBOOKS: Record<MuseVendorId, MusePlaybook> = {
   fastly: {
     vendorId: "fastly",
     vendorName: "Fastly",
-    shortHe: "ב-Fastly: Security → Next-Gen WAF → Rules, ואשרו את האות VERIFIED-BOT.AI-AGENT. אל תאתגרו בוטים מאומתים.",
+    shortHe: "ב-Fastly: \u2066Security → Next-Gen WAF → Rules\u2069, ואשרו את האות \u2066VERIFIED-BOT.AI-AGENT\u2069. אל תאתגרו בוטים מאומתים.",
     shortEn: "In Fastly: Security → Next-Gen WAF → Rules, and allow the VERIFIED-BOT.AI-AGENT signal. Do not challenge verified bots.",
     menuCertain: true,
     steps: [
@@ -193,7 +193,7 @@ export const MUSE_PLAYBOOKS: Record<MuseVendorId, MusePlaybook> = {
   imperva: {
     vendorId: "imperva",
     vendorName: "Imperva",
-    shortHe: "ב-Imperva: Application → Websites → האתר → Website Settings → Security. השאירו Good Bots מאושרים, ואל תכבו את חסימת Bad Bots.",
+    shortHe: "ב-Imperva: \u2066Application → Websites → Website Settings → Security\u2069. השאירו \u2066Good Bots\u2069 מאושרים, ואל תכבו את חסימת \u2066Bad Bots\u2069.",
     shortEn: "In Imperva: Application → Websites → the site → Website Settings → Security. Keep Good Bots allowed, and leave Bad Bots blocked.",
     menuCertain: true,
     steps: [
@@ -221,7 +221,7 @@ export const MUSE_PLAYBOOKS: Record<MuseVendorId, MusePlaybook> = {
   human: {
     vendorId: "human",
     vendorName: "HUMAN",
-    shortHe: "ב-HUMAN: Sightline → Policies → AI Agents Permissions, ואשרו קריאה, התחברות וקופה לסוכן. אל תכבו את ההגנה.",
+    shortHe: "ב-HUMAN: \u2066Sightline → Policies → AI Agents Permissions\u2069, ואשרו קריאה, התחברות וקופה לסוכן. אל תכבו את ההגנה.",
     shortEn: "In HUMAN: Sightline Cyberfraud Defense → Policies → AI Agents Permissions, and allow content, login, and checkout for the agent. Leave protection on.",
     menuCertain: true,
     steps: [
@@ -247,7 +247,7 @@ export const MUSE_PLAYBOOKS: Record<MuseVendorId, MusePlaybook> = {
   datadome: {
     vendorId: "datadome",
     vendorName: "DataDome",
-    shortHe: "ב-DataDome: Agentic Trust → Access Control, והגדירו לסוכן Allow או Intent-Based. אל תכבו את ההגנה הכללית.",
+    shortHe: "ב-DataDome: \u2066Agentic Trust → Access Control\u2069, והגדירו לסוכן \u2066Allow\u2069 או \u2066Intent-Based\u2069. אל תכבו את ההגנה הכללית.",
     shortEn: "In DataDome: Agentic Trust → Access Control, and set the agent to Allow or Intent-Based. Leave global protection on.",
     menuCertain: true,
     steps: [
@@ -522,7 +522,8 @@ function verdictFor(input: {
   flowOpen: boolean | null;
   leadUrl: string | null;
 }): string {
-  const vendor = input.vendorName === "Unknown" ? (input.lang === "he" ? "האתר" : "This site") : input.vendorName;
+  const vendorName = input.vendorName === "Unknown" ? (input.lang === "he" ? "האתר" : "This site") : input.vendorName;
+  const vendor = input.lang === "he" && input.vendorName !== "Unknown" ? `\u2066${vendorName}\u2069` : vendorName;
   if (input.lang === "he") {
     if (input.challengeSeen && input.profileMismatch) {
       return `${vendor}: דפדפן אחד נעצר במסך בדיקה, ודפדפן אחר עבר. סוכן חתום עלול להיתקע.`;
