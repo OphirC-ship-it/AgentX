@@ -327,12 +327,12 @@ function drawParityJourneyActions(cursor: Cursor, scan: ScanRecord) {
   }
 
   if (scan.museReady) {
-    ensure(cursor, 78);
-    roundRect(cursor.page, MARGIN, cursor.y, PAGE_W - MARGIN * 2, 70, 12, CARD, LINE);
+    ensure(cursor, 92);
+    roundRect(cursor.page, MARGIN, cursor.y, PAGE_W - MARGIN * 2, 84, 12, CARD, LINE);
     text(cursor, "READY FOR MUSE", MARGIN + 14, cursor.y + 16, 8, cursor.fonts.semibold, CYAN, 200);
     wrapText(cursor, scan.museReady.verdict, MARGIN + 14, cursor.y + 32, PAGE_W - MARGIN * 2 - 28, 8, cursor.fonts.regular, TEXT, 10, 2);
-    wrapText(cursor, scan.museReady.shortInstruction, MARGIN + 14, cursor.y + 54, PAGE_W - MARGIN * 2 - 28, 7.5, cursor.fonts.regular, MUTED, 10, 1);
-    cursor.y += 80;
+    wrapText(cursor, scan.museReady.shortInstruction, MARGIN + 14, cursor.y + 54, PAGE_W - MARGIN * 2 - 28, 7.5, cursor.fonts.regular, MUTED, 10, 2);
+    cursor.y += 94;
   }
 
   text(cursor, "PRIORITY ACTION PLAN", MARGIN, cursor.y, 8, cursor.fonts.semibold, CYAN, 420);

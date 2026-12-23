@@ -191,9 +191,21 @@ describe("muse vendor playbooks", () => {
     }
     expect(MUSE_PLAYBOOKS.cloudflare.steps.join(" ")).toMatch(/Security > Settings/);
     expect(MUSE_PLAYBOOKS.cloudflare.steps.join(" ")).toMatch(/Bot Fight Mode cannot be skipped/);
+    expect(MUSE_PLAYBOOKS.cloudflare.steps.join(" ")).toMatch(/cf\.bot_management\.verified_bot/);
+    expect(MUSE_PLAYBOOKS.akamai.steps.join(" ")).toMatch(/AI fetchers and agents/);
+    expect(MUSE_PLAYBOOKS.akamai.menuCertain).toBe(false);
+    expect(MUSE_PLAYBOOKS.aws.steps.join(" ")).toMatch(/protection packs/);
+    expect(MUSE_PLAYBOOKS.aws.steps.join(" ")).toMatch(/web_bot_auth:verified/);
+    expect(MUSE_PLAYBOOKS.fastly.steps.join(" ")).toMatch(/VERIFIED-BOT\.AI-AGENT/);
+    expect(MUSE_PLAYBOOKS.fastly.steps.join(" ")).toMatch(/Security > Next-Gen WAF > Rules/);
+    expect(MUSE_PLAYBOOKS.imperva.steps.join(" ")).toMatch(/Website Settings/);
+    expect(MUSE_PLAYBOOKS.imperva.menuCertain).toBe(true);
+    expect(MUSE_PLAYBOOKS.human.steps.join(" ")).toMatch(/AI Agents Permissions/);
+    expect(MUSE_PLAYBOOKS.datadome.steps.join(" ")).toMatch(/Agentic Trust > Access Control/);
     expect(MUSE_PLAYBOOKS.shopify.shortEn).toMatch(/already recognizes signed agents/);
-    expect(MUSE_PLAYBOOKS.imperva.menuCertain).toBe(false);
-    expect(MUSE_PLAYBOOKS.fastly.steps.join(" ")).toMatch(/does not document a Web Bot Auth switch/);
+    expect(MUSE_PLAYBOOKS.shopify.steps.join(" ")).toMatch(/Settings > Users > Security/);
+    expect(MUSE_PLAYBOOKS.unknown.steps.join(" ")).toMatch(/which CDN or bot-management product/);
+    expect(MUSE_PLAYBOOKS.fastly.steps.join(" ")).toMatch(/does not document a separate Web Bot Auth switch/);
     const brief = museTechBrief(
       buildMuseReadyReport({
         detection: detectMuseVendor({ headers: { "cf-ray": "ray" }, cookies: [], body: "" }),
