@@ -524,11 +524,25 @@ button.google-signin {
   content: "–";
 }
 
+.how-tested,
+.how-tested-section {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.how-tested p,
+.how-tested li,
+.how-tested summary span {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .how-tested-tech {
   overflow-wrap: anywhere;
+  word-break: break-word;
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   direction: ltr;
-  text-align: start;
+  text-align: left;
   unicode-bidi: isolate;
 }
 

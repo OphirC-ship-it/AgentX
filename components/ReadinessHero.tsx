@@ -1,5 +1,6 @@
 "use client";
 
+import { HowWeTested } from "@/components/HowWeTested";
 import { actionSentence, readinessFromScan } from "@/lib/readiness";
 import { cavemanMetrics } from "@/lib/caveman-report";
 import type { ReportLang } from "@/lib/report-mode";
@@ -42,6 +43,9 @@ export function ReadinessHero({
           <FaceMetric metric={metrics.getIn} />
           <FaceMetric metric={metrics.action} />
         </div>
+        <div className="mt-4">
+          <HowWeTested scan={scan} lang={lang} variant="caveman" />
+        </div>
         <p className="mt-5 text-center text-lg font-semibold leading-7 text-white">{metrics.oneLiner}</p>
       </section>
     );
@@ -53,6 +57,7 @@ export function ReadinessHero({
         <MetricCard emoji="😍" label={getInLabel} score={readiness.getIn} sentence={getInSentence} />
         <MetricCard emoji="🤝" label={actionLabel} score={readiness.action} sentence={actionCopy} />
       </div>
+      <HowWeTested scan={scan} lang={lang} variant="agent" />
       <p className="mt-4 text-lg font-semibold leading-7 text-white">{oneLiner}</p>
       <p className="mt-1 text-sm text-[#94A3B8]">
         Combined score {readiness.overall}/100. The two scores above are the headline.

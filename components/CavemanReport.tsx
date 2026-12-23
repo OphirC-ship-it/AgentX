@@ -5,7 +5,6 @@ import { FormEvent, useMemo, useState } from "react";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { WhoVisited } from "@/components/WhoVisited";
 import { ReadinessHero } from "@/components/ReadinessHero";
-import { HowWeTested } from "@/components/HowWeTested";
 import { MuseReadyCard } from "@/components/MuseReadyCard";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import {
@@ -82,8 +81,6 @@ export function CavemanReport({
       </section>
 
       <ReadinessHero scan={scan} lang={lang} variant="caveman" />
-
-      <HowWeTested scan={scan} lang={lang} variant="caveman" />
 
       <MuseReadyCard scan={scan} lang={lang} variant="caveman" />
 

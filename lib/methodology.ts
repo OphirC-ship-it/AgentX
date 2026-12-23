@@ -112,13 +112,21 @@ export function buildMethodology(lang: ReportLang, scan?: ReportScan | null): Me
         title: he ? "זהויות ו-User-Agent" : "Identities and User-Agent",
         lines: [
           he
-            ? `כל probe חי שולח את מחרוזת ה-User-Agent המתועדת של אותו סוכן, יחד עם Accept: ${BROWSER_ACCEPT} ו-Accept-Language: en-US,en;q=0.9. הבקשה קוראת HTML בלי להריץ JavaScript.`
-            : `Each live probe sends that agent's documented User-Agent, plus Accept: ${BROWSER_ACCEPT} and Accept-Language: en-US,en;q=0.9. The request reads HTML without running JavaScript.`,
+            ? "כל probe חי שולח את מחרוזת ה-User-Agent המתועדת של אותו סוכן. הבקשה קוראת HTML בלי להריץ JavaScript."
+            : "Each live probe sends that agent's documented User-Agent. The request reads HTML without running JavaScript.",
           he
             ? `בקשת הבסיס האנושית שולחת User-Agent של Chrome רגיל: ${BROWSER_USER_AGENT}`
             : `The human baseline request sends a regular Chrome User-Agent: ${BROWSER_USER_AGENT}`,
         ],
         items: [
+          {
+            label: "Accept",
+            value: BROWSER_ACCEPT,
+          },
+          {
+            label: "Accept-Language",
+            value: "en-US,en;q=0.9",
+          },
           ...LIVE_UA_PROBES.map((probe) => ({
             label: `${probe.name} · robots token ${probe.robotsToken}`,
             value: probe.userAgent,

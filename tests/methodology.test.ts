@@ -52,6 +52,7 @@ describe("how we tested panels", () => {
       expect(text).toContain(probe.userAgent);
     }
     expect(text).toContain(BROWSER_USER_AGENT);
+    expect(text).toContain("Accept-Language");
     expect(text).toContain("Google-Extended");
     expect(text).toContain("robots.txt בלבד");
     expect(robotsTokensEvaluated()).toContain("Google-Extended");

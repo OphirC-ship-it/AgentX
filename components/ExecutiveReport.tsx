@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { WhoVisited } from "@/components/WhoVisited";
 import { ReadinessHero } from "@/components/ReadinessHero";
-import { HowWeTested } from "@/components/HowWeTested";
 import { MuseReadyCard } from "@/components/MuseReadyCard";
 import { E2EPanel } from "@/components/E2EPanel";
 import { MissionBox } from "@/components/MissionBox";
@@ -123,8 +122,6 @@ export function ExecutiveReport({ scan, lang = "en" }: { scan: ReportScan; lang?
         {auditExecutive ? <AuditDepthStrip strip={auditExecutive.strip} /> : null}
 
         <ReadinessHero scan={scan} lang={lang} variant="agent" />
-
-        <HowWeTested scan={scan} lang={lang} variant="agent" />
 
         <div className="mt-6">
           <MuseReadyCard scan={scan} lang={lang} variant="agent" />
