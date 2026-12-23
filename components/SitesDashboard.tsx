@@ -92,6 +92,7 @@ export function SitesDashboard() {
                 ? `${site.scanCount} סריקות · ${site.analysisCount} ניתוחי יומן`
                 : `${site.scanCount} scans · ${site.analysisCount} log analyses`
             }
+            lang={lang}
             score={site.latestScan?.score ?? site.latestAnalysis?.score ?? 50}
             details={
               <div className="space-y-2">

@@ -176,11 +176,18 @@ export function SiteWorkspace({ siteId }: { siteId: string }) {
       {error ? <p className="text-sm text-[#fb7185]">{error}</p> : null}
 
       <ResultCard
+        lang={lang}
         title={copy.uploadTitle}
-        tested={cave ? "בודקים שהקובץ הוא רק רשימת אורחים, בלי קבצים מסוכנים." : "We screen the file type, size, and contents before any analysis."}
-        expected={cave ? "רק רשימת CSV או JSON מהשומר של האתר." : "A Cloudflare CSV, JSON, or NDJSON export."}
-        why={cave ? "כדי שאף אחד לא יכניס קובץ רע דרך היומן." : "Uploaded logs must never become markup, formulas, or instructions."}
-        found={screeningNote || (cave ? "עדיין לא העליתם קובץ." : "No file uploaded in this visit yet.")}
+        tested={
+          lang === "he"
+            ? cave
+              ? "בודקים שהקובץ הוא רק רשימת אורחים, בלי קבצים מסוכנים."
+              : "בודקים סוג קובץ, גודל ותוכן לפני כל ניתוח."
+            : "We screen the file type, size, and contents before any analysis."
+        }
+        expected={lang === "he" ? (cave ? "רק רשימת CSV או JSON מהשומר של האתר." : "ייצוא CSV, JSON או NDJSON.") : "A Cloudflare CSV, JSON, or NDJSON export."}
+        why={lang === "he" ? (cave ? "כדי שאף אחד לא יכניס קובץ רע דרך היומן." : "יומן שהועלה לא יכול להפוך לתגיות, לנוסחאות או להוראות.") : "Uploaded logs must never become markup, formulas, or instructions."}
+        found={screeningNote || (lang === "he" ? (cave ? "עדיין לא העליתם קובץ." : "עדיין לא הועלה קובץ בביקור הזה.") : "No file uploaded in this visit yet.")}
         score={screeningNote ? 88 : 60}
         details={
           <form className="space-y-3" onSubmit={(event) => void onUpload(event)}>
@@ -193,16 +200,25 @@ export function SiteWorkspace({ siteId }: { siteId: string }) {
       />
 
       <ResultCard
+        lang={lang}
         title={copy.connectTitle}
-        tested={cave ? "מחברים את השומר עם מפתח לקריאה בלבד." : "Connect Cloudflare with a read-only Analytics/Logs token and zone ID."}
-        expected={cave ? "למשוך את רשימת האורחים בלי לתת לנו לשנות כלום." : "Pull recent requests without write access."}
-        why={cave ? "כדי לא להעלות קובץ ידנית בכל פעם." : "API pulls save a manual export, and the token never returns to the browser."}
+        tested={
+          lang === "he"
+            ? cave
+              ? "מחברים את השומר עם מפתח לקריאה בלבד."
+              : "מחברים עם טוקן לקריאה בלבד ומזהה אזור."
+            : "Connect Cloudflare with a read-only Analytics/Logs token and zone ID."
+        }
+        expected={lang === "he" ? (cave ? "למשוך את רשימת האורחים בלי לתת לנו לשנות כלום." : "למשוך בקשות אחרונות בלי הרשאת כתיבה.") : "Pull recent requests without write access."}
+        why={lang === "he" ? (cave ? "כדי לא להעלות קובץ ידנית בכל פעם." : "משיכה חוסכת ייצוא ידני, והטוקן לא חוזר לדפדפן.") : "API pulls save a manual export, and the token never returns to the browser."}
         found={
           data?.site.cdn
-            ? cave
-              ? "השומר מחובר ✅"
+            ? lang === "he"
+              ? cave
+                ? "השומר מחובר ✅"
+                : `מחובר לאזור ${data.site.cdn.zoneId}`
               : `Connected zone ${data.site.cdn.zoneId}`
-            : cave
+            : lang === "he"
               ? "עדיין לא מחובר."
               : "Not connected."
         }
