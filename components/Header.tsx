@@ -33,6 +33,10 @@ export function Header() {
           </span>
         </Link>
         <nav className="flex min-w-0 shrink items-center gap-2 text-sm sm:gap-3">
+          <Link href="/sites" className="whitespace-nowrap text-[#b7c2d4] hover:text-white">
+            <span className="sm:hidden">האתרים</span>
+            <span className="hidden sm:inline">האתרים שלי</span>
+          </Link>
           <Link href="/logs" className="whitespace-nowrap text-[#b7c2d4] hover:text-white">
             <span className="sm:hidden">Logs</span>
             <span className="hidden sm:inline">Scan Logs</span>

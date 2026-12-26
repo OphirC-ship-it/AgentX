@@ -19,6 +19,9 @@ export function scanLogPath(): string {
 }
 
 export function scanLogStorageMode(): ScanLogStorageMode {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY)) {
+    return "firestore";
+  }
   if (process.env.BLOB_READ_WRITE_TOKEN) return "blob";
   if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) return "upstash";
   return "ephemeral-file";
@@ -43,6 +46,14 @@ export async function appendScanLog(entry: ScanLogEntry): Promise<void> {
     remember([entry]);
     const mode = scanLogStorageMode();
     try {
+      if (mode === "firestore") {
+        const { getAdminFirestore } = await import("@/lib/firebase-admin");
+        const db = getAdminFirestore();
+        if (db) {
+          await db.collection("scanLogs").doc(entry.id).set(entry);
+          return;
+        }
+      }
       if (mode === "blob") {
         const current = await readBlobLogs();
         await writeBlobLogs(mergeScanLogs([entry], current).slice(0, SCAN_LOG_LIMIT));
@@ -64,7 +75,8 @@ export async function listScanLogs(): Promise<ScanLogEntry[]> {
   const mode = scanLogStorageMode();
   let remote: ScanLogEntry[] = [];
   try {
-    if (mode === "blob") remote = await readBlobLogs();
+    if (mode === "firestore") remote = await readFirestoreLogs();
+    else if (mode === "blob") remote = await readBlobLogs();
     else if (mode === "upstash") remote = await readUpstashLogs();
     else remote = await readFileLogs();
   } catch {
@@ -89,6 +101,14 @@ export async function attachScanLogUser(id: string, userEmail: string): Promise<
     memory = next;
     const mode = scanLogStorageMode();
     try {
+      if (mode === "firestore") {
+        const { getAdminFirestore } = await import("@/lib/firebase-admin");
+        const db = getAdminFirestore();
+        if (db) {
+          await db.collection("scanLogs").doc(updated.id).set(updated);
+          return;
+        }
+      }
       if (mode === "blob") {
         await writeBlobLogs(next);
         return;
@@ -112,7 +132,8 @@ async function listScanLogsUnlocked(): Promise<ScanLogEntry[]> {
   const mode = scanLogStorageMode();
   let remote: ScanLogEntry[] = [];
   try {
-    if (mode === "blob") remote = await readBlobLogs();
+    if (mode === "firestore") remote = await readFirestoreLogs();
+    else if (mode === "blob") remote = await readBlobLogs();
     else if (mode === "upstash") remote = await readUpstashLogs();
     else remote = await readFileLogs();
   } catch {
@@ -151,6 +172,14 @@ async function appendFileLog(entry: ScanLogEntry): Promise<void> {
       "utf8",
     );
   }
+}
+
+async function readFirestoreLogs(): Promise<ScanLogEntry[]> {
+  const { getAdminFirestore } = await import("@/lib/firebase-admin");
+  const db = getAdminFirestore();
+  if (!db) return [];
+  const snap = await db.collection("scanLogs").limit(SCAN_LOG_LIMIT).get();
+  return mergeScanLogs(snap.docs.map((doc) => doc.data() as ScanLogEntry)).slice(0, SCAN_LOG_LIMIT);
 }
 
 async function readFileLogs(): Promise<ScanLogEntry[]> {

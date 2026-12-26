@@ -67,9 +67,23 @@ npm run build
 
 Notes:
 
-- Persistence uses a JSON store behind a repository interface (`lib/store.ts`). When `DATABASE_URL` is not set, serverless and production runs write to `/tmp/agentx-store.json`. That fallback is ephemeral; swap the store for Postgres/Neon when you need durable multi-instance storage.
+- Persistence uses Firestore when Firebase Admin credentials are set. When they are missing, AgentX falls back to the current JSON/tmp store so local and preview still work. Direct client access is denied in `firestore.rules`.
 - The E2E tester uses Playwright and Chrome/Chromium. If Chromium is unavailable in a serverless runtime, the API returns a clear message instead of crashing.
 - Every outbound fetch and browser navigation is checked by the SSRF guard: only `http`/`https`, public DNS results, and re-validated redirects.
+
+## Firebase setup (Ophir)
+
+1. Create a Firebase project and a Firestore database.
+2. Create a service account with the Cloud Datastore User role (or Firebase Admin).
+3. In Vercel, set either `FIREBASE_SERVICE_ACCOUNT_JSON` or `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`.
+4. Publish `firestore.rules` from this repo. The rules deny all direct client reads and writes.
+5. Redeploy. `/api/logs` should then report `storageMode: firestore`.
+
+Until those env vars exist, preview and local keep using the current fallback store.
+
+## CDN logs (Stage A)
+
+Signed-in users can upload Cloudflare CSV/JSON/NDJSON exports or connect a read-only Cloudflare token. Other CDN parsers can plug into the same screening and analysis path later.
 
 ## Safety
 

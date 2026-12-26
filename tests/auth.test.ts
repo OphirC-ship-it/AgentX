@@ -21,6 +21,7 @@ import {
   sessionCookieHeader,
 } from "@/lib/session-cookie";
 import { signPayload } from "@/lib/signed-token";
+import { demoAuthEnabled } from "@/lib/auth-flags";
 
 describe("Google OAuth helpers", () => {
   afterEach(() => {
@@ -231,6 +232,31 @@ describe("Google OAuth helpers", () => {
     expect(response.headers.get("location")).toContain("returnTo=%2Fscan%2Fscan-1");
   });
 
+  it("keeps demo sign-in available on Vercel preview when Google is not configured", () => {
+    const original = {
+      ENABLE_DEMO_AUTH: process.env.ENABLE_DEMO_AUTH,
+      DEMO_AUTH: process.env.DEMO_AUTH,
+      NODE_ENV: process.env.NODE_ENV,
+      VERCEL_ENV: process.env.VERCEL_ENV,
+      GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+      GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+    };
+    delete process.env.ENABLE_DEMO_AUTH;
+    delete process.env.DEMO_AUTH;
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(demoAuthEnabled()).toBe(true);
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(demoAuthEnabled()).toBe(false);
+    vi.unstubAllEnvs();
+    restoreEnv("ENABLE_DEMO_AUTH", original.ENABLE_DEMO_AUTH);
+    restoreEnv("DEMO_AUTH", original.DEMO_AUTH);
+    restoreEnv("GOOGLE_CLIENT_ID", original.GOOGLE_CLIENT_ID);
+    restoreEnv("GOOGLE_CLIENT_SECRET", original.GOOGLE_CLIENT_SECRET);
+  });
+
   it("reports when Google OAuth is not configured", async () => {
     const me = await getMe(new Request("http://localhost:3000/api/auth/me"));
     const payload = (await me.json()) as { user: null; googleOAuthConfigured: boolean };
@@ -239,3 +265,8 @@ describe("Google OAuth helpers", () => {
     expect(signPayload({ ok: true })).toContain(".");
   });
 });
+
+function restoreEnv(key: string, value: string | undefined) {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}

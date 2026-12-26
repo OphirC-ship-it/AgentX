@@ -81,9 +81,28 @@ export async function saveScan(scan: ScanRecord): Promise<void> {
     store.scans = store.scans.slice(0, 500);
     await writeStore(store);
   });
+  try {
+    const { persistenceMode } = await import("@/lib/firebase-admin");
+    if (persistenceMode() === "firestore") {
+      const { saveOwnedScan } = await import("@/lib/account-store");
+      await saveOwnedScan(scan, null);
+    }
+  } catch {
+    // Durable account storage must never hide a completed scan.
+  }
 }
 
 export async function getScan(id: string): Promise<ScanRecord | null> {
+  try {
+    const { persistenceMode } = await import("@/lib/firebase-admin");
+    if (persistenceMode() === "firestore") {
+      const { getOwnedScan } = await import("@/lib/account-store");
+      const owned = await getOwnedScan(id);
+      if (owned?.scan) return owned.scan;
+    }
+  } catch {
+    // Fall through to the local JSON store.
+  }
   const store = await readStore();
   return store.scans.find((scan) => scan.id === id) ?? null;
 }

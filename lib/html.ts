@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import type { ActionabilitySignals, HtmlSignals } from "@/lib/types";
 
+/** Status codes that often accompany a bot wall. A status alone is not a challenge. */
 export const CHALLENGE_HTTP_STATUSES = [401, 403, 429, 503] as const;
 
 export const JS_SHELL_TEXT_MAX = 200;
@@ -12,28 +13,22 @@ export const JS_SHELL_ROOT_TEXT_MAX = 280;
 export const CHALLENGE_PATTERNS = [
   /just a moment/i,
   /cf-browser-verification/i,
-  /attention required/i,
   /checking your browser/i,
   /verify you are human/i,
   /pardon our interruption/i,
   /enable javascript and cookies to continue/i,
   /request unsuccessful\. incapsula/i,
-  /why have i been blocked/i,
 ];
 
 export function detectChallenge(status: number, headers: Record<string, string>, body: string): string[] {
   const reasons: string[] = [];
-  if (status === CHALLENGE_HTTP_STATUSES[0]) reasons.push("HTTP 401 unauthorized");
-  if (status === CHALLENGE_HTTP_STATUSES[1]) reasons.push("HTTP 403 forbidden");
-  if (status === CHALLENGE_HTTP_STATUSES[2]) reasons.push("HTTP 429 rate limited");
-  if (status === CHALLENGE_HTTP_STATUSES[3]) reasons.push("HTTP 503 unavailable");
   if ((headers["cf-mitigated"] || "").toLowerCase() === "challenge") {
     reasons.push("Cloudflare cf-mitigated: challenge");
   }
 
   const title = body.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "";
   const sample = `${title}\n${body.slice(0, 4000)}`;
-  const interstitial = body.length < 20_000 || /just a moment|attention required|access denied|captcha/i.test(title);
+  const interstitial = body.length < 20_000 || /just a moment|captcha|verify you are human/i.test(title);
   if (interstitial) {
     for (const pattern of CHALLENGE_PATTERNS) {
       if (pattern.test(sample)) {
