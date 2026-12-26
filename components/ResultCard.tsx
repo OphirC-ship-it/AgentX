@@ -33,7 +33,7 @@ export function ResultCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           {eyebrow ? <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#22D3EE]">{eyebrow}</p> : null}
-          <h4 className="text-lg font-semibold tracking-tight text-[#F8FAFC]">{title}</h4>
+          <h4 className="text-lg font-semibold tracking-tight text-[#F8FAFC]" dir="auto">{title}</h4>
         </div>
         <VerdictBadge tier={tier} score={value} lang={lang} />
       </div>
@@ -41,22 +41,22 @@ export function ResultCard({
       <dl className="mt-4 space-y-3 text-sm leading-6 text-[#CBD5E1]">
         <div>
           <dt className="font-semibold text-[#F8FAFC]">{he ? "מה בדקנו" : "What we tested"}</dt>
-          <dd>{tested}</dd>
+          <dd dir="auto">{tested}</dd>
         </div>
         <div>
           <dt className="font-semibold text-[#F8FAFC]">{he ? "מה אנחנו מצפים ולמה זה חשוב" : "What we expect & Why it matters"}</dt>
           <dd>
             <span className="text-[#94A3B8]">{he ? "מה מצפים: " : "What we expect: "}</span>
-            {expected}
+            <span dir="auto">{expected}</span>
           </dd>
           <dd className="mt-1">
             <span className="text-[#94A3B8]">{he ? "למה זה חשוב: " : "Why it matters: "}</span>
-            {why}
+            <span dir="auto">{why}</span>
           </dd>
         </div>
         <div>
           <dt className="font-semibold text-[#F8FAFC]">{he ? "מה מצאנו" : "What we found"}</dt>
-          <dd>{found}</dd>
+          <dd dir="auto">{found}</dd>
         </div>
       </dl>
 

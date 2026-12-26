@@ -83,11 +83,15 @@ export function SiteWorkspace({ siteId }: { siteId: string }) {
       }
       setScreeningNote(
         payload.screening?.verdict === "passed"
-          ? cave
-            ? "הקובץ עבר נקי ✅"
+          ? lang === "he"
+            ? cave
+              ? "הקובץ עבר נקי ✅"
+              : "הסינון עבר."
             : "Screening passed."
-          : cave
-            ? "הקובץ עבר אחרי שניקינו דברים מסוכנים ✨"
+          : lang === "he"
+            ? cave
+              ? "הקובץ עבר אחרי שניקינו דברים מסוכנים ✨"
+              : "הסינון עבר אחרי ניקוי."
             : "Screening passed after cleaning.",
       );
       if (payload.analysisId) router.push(`/analyses/${payload.analysisId}`);
@@ -185,7 +189,7 @@ export function SiteWorkspace({ siteId }: { siteId: string }) {
               : "בודקים סוג קובץ, גודל ותוכן לפני כל ניתוח."
             : "We screen the file type, size, and contents before any analysis."
         }
-        expected={lang === "he" ? (cave ? "רק רשימת CSV או JSON מהשומר של האתר." : "ייצוא CSV, JSON או NDJSON.") : "A Cloudflare CSV, JSON, or NDJSON export."}
+        expected={lang === "he" ? (cave ? "רק רשימת אורחים מהשומר של האתר." : "ייצוא CSV, JSON או NDJSON.") : "A Cloudflare CSV, JSON, or NDJSON export."}
         why={lang === "he" ? (cave ? "כדי שאף אחד לא יכניס קובץ רע דרך היומן." : "יומן שהועלה לא יכול להפוך לתגיות, לנוסחאות או להוראות.") : "Uploaded logs must never become markup, formulas, or instructions."}
         found={screeningNote || (lang === "he" ? (cave ? "עדיין לא העליתם קובץ." : "עדיין לא הועלה קובץ בביקור הזה.") : "No file uploaded in this visit yet.")}
         score={screeningNote ? 88 : 60}
@@ -239,8 +243,8 @@ export function SiteWorkspace({ siteId }: { siteId: string }) {
               </>
             ) : (
               <form className="space-y-3" onSubmit={(event) => void connectCdn(event)}>
-                <input className="input" value={zoneId} onChange={(event) => setZoneId(event.target.value)} placeholder="Zone ID" autoComplete="off" />
-                <input className="input" value={token} onChange={(event) => setToken(event.target.value)} placeholder={lang === "he" ? "טוקן לקריאה בלבד" : "Read-only API token"} type="password" autoComplete="off" />
+                <input className="input" dir="ltr" value={zoneId} onChange={(event) => setZoneId(event.target.value)} placeholder={lang === "he" ? "מזהה אזור" : "Zone ID"} autoComplete="off" />
+                <input className="input" dir="ltr" value={token} onChange={(event) => setToken(event.target.value)} placeholder={lang === "he" ? "מפתח לקריאה בלבד" : "Read-only API token"} type="password" autoComplete="off" />
                 <button className="btn btn-primary" type="submit" disabled={pending}>
                   {lang === "he" ? "לחבר" : "Connect"}
                 </button>

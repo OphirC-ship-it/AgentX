@@ -135,7 +135,7 @@ export function LogAnalysisView({ analysisId }: { analysisId: string }) {
                   {screening.droppedPersonalFields.join(", ")}
                 </li>
               ) : (
-                <li>{lang === "he" ? "לא נשמרו כתובות IP." : "IP addresses were not stored."}</li>
+                <li>{lang === "he" ? (cave ? "לא נשמרו כתובות מזהות של מבקרים." : "לא נשמרו כתובות IP.") : "IP addresses were not stored."}</li>
               )}
             </ul>
           }
@@ -163,13 +163,13 @@ export function LogAnalysisView({ analysisId }: { analysisId: string }) {
             }
             expected={lang === "he" ? (cave ? "להבין מי באמת מגיע לאתר." : "תמונה ברורה של התנועה האמיתית ליד הסריקה.") : "A clear picture of real traffic beside the scan."}
             why={lang === "he" ? (cave ? "הבדיקה לבד לא רואה את כל האורחים האמיתיים." : "סריקה חיה לא רואה כל מבקר אמיתי.") : "A live scan cannot see every real visitor."}
-            found={lang === "he" ? hebrewCaveat(analysis.sampleSize, analysis.spanLabel) : analysis.caveat}
+            found={lang === "he" ? hebrewCaveat(analysis.sampleSize, analysis.spanMs) : analysis.caveat}
             score={analysis.score}
             details={
               <div className="space-y-3">
                 <p>
                   {lang === "he" ? "חלון זמן: " : "Time span: "}
-                  {analysis.spanLabel}
+                  {lang === "he" ? hebrewSpan(analysis.spanMs) : analysis.spanLabel}
                 </p>
                 <ul className="space-y-1">
                   {analysis.groups.map((group) => (
@@ -204,11 +204,11 @@ export function LogAnalysisView({ analysisId }: { analysisId: string }) {
               score={agent.allowedSharePct}
               details={
                 mode === "agent" ? (
-                  <div className="space-y-1 font-mono text-xs">
-                    <p>actions {JSON.stringify(agent.actions)}</p>
-                    <p>status {JSON.stringify(agent.statuses)}</p>
-                    <p>cache {JSON.stringify(agent.cache)}</p>
-                    <p>paths {agent.topPaths.map((item) => `${item.path} (${item.count})`).join(" · ")}</p>
+                  <div className="space-y-1 font-mono text-xs" dir="ltr">
+                    <p>{lang === "he" ? "פעולות" : "actions"} {JSON.stringify(agent.actions)}</p>
+                    <p>{lang === "he" ? "סטטוס" : "status"} {JSON.stringify(agent.statuses)}</p>
+                    <p>{lang === "he" ? "מטמון" : "cache"} {JSON.stringify(agent.cache)}</p>
+                    <p>{lang === "he" ? "נתיבים" : "paths"} {agent.topPaths.map((item) => `${item.path} (${item.count})`).join(" · ")}</p>
                   </div>
                 ) : (
                   <p>
@@ -328,17 +328,30 @@ function hebrewFinding(code: string, fallback: string): string {
     markup: "הוסרו תגיות או סקריפטים משדות היומן.",
     prompt: "נוטרל טקסט שנראה כמו הוראה, כדי שהיומן לא יוכל לכוון את הניתוח.",
     truncated: "שדות ארוכים מדי קוצרו.",
-    personal_data: "כתובות IP ושדות אישיים אחרים הוסרו ולא נשמרו.",
-    pii_in_fields: "כתובות IP בתוך שדות הוסתרו.",
+    personal_data: "כתובות מזהות ושדות אישיים אחרים הוסרו ולא נשמרו.",
+    pii_in_fields: "כתובות מזהות בתוך שדות הוסתרו.",
     row_cap: "נשמרו רק השורות הראשונות לפי המגבלה.",
     malformed_rows: "חלק מהשורות היו חסרות או שבורות ודולגו.",
   };
   return map[code] ?? fallback;
 }
 
-function hebrewCaveat(sampleSize: number, spanLabel: string): string {
-  if (sampleSize < 200) return `זו דגימה קטנה של ${sampleSize} בקשות. כדאי לקרוא אותה כתמונת מצב, לא כיום מלא.`;
-  return `אלה ${sampleSize} בקשות. זה חלון קצר, ולכן עוזרים שקטים יותר עלולים לא להופיע. חלון הזמן שנמדד: ${spanLabel}.`;
+function hebrewSpan(spanMs: number | null): string {
+  if (spanMs == null) return "חלון זמן לא ידוע";
+  const minutes = Math.max(1, Math.round(spanMs / 60000));
+  if (minutes < 120) return `${minutes} דקות`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} שעות`;
+  return `${Math.round(hours / 24)} ימים`;
+}
+
+function hebrewCaveat(sampleSize: number, spanMs: number | null): string {
+  const span = hebrewSpan(spanMs);
+  if (sampleSize < 200) return `זו דגימה קטנה של ${sampleSize} בקשות לאורך ${span}. כדאי לקרוא אותה כתמונת מצב, לא כיום מלא.`;
+  if (spanMs != null && spanMs < 30 * 60 * 1000) {
+    return `אלה ${sampleSize} בקשות לאורך ${span} בלבד. חלון קצר עלול לפספס עוזרים שקטים יותר.`;
+  }
+  return `אלה ${sampleSize} בקשות לאורך ${span}. אפשר להשתמש בהן כבדיקת תנועה אמיתית ליד הסריקה.`;
 }
 
 function hebrewBottomLine(verdict: "high" | "medium" | "low"): string {

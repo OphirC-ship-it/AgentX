@@ -14,6 +14,9 @@ export function demoAuthEnabled(): boolean {
   const flag = process.env.ENABLE_DEMO_AUTH ?? process.env.DEMO_AUTH;
   if (flag === "true") return true;
   if (flag === "false") return false;
+  // Preview deployments are production builds, but Google is often production-only.
+  // Keep demo sign-in available there so the fallback store can be tested end to end.
+  if (process.env.VERCEL_ENV === "preview" && !googleConfigured()) return true;
   if (process.env.NODE_ENV === "production") return false;
   return !googleConfigured();
 }

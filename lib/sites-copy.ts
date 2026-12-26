@@ -9,11 +9,11 @@ export function groupLabel(group: AgentGroup, lang: ReportLang, mode: ReportMode
   const cave = mode === "caveman";
   const he = lang === "he";
   const map: Record<AgentGroup, { he: string; en: string; caveHe: string; caveEn: string }> = {
-    ai_assistant: { he: "עוזרים אישיים של חברות AI", en: "AI personal assistants", caveHe: "עוזרים שבאים כשמישהו שואל אותם", caveEn: "Helpers that come when someone asks" },
-    ai_training: { he: "סורקי אימון AI", en: "AI training crawlers", caveHe: "אורחים שלומדים מהאתר", caveEn: "Guests that learn from the site" },
-    ai_search: { he: "סורקי חיפוש AI", en: "AI search crawlers", caveHe: "אורחים שמחפשים תשובות", caveEn: "Guests that look for answers" },
+    ai_assistant: { he: "עוזרים אישיים של חברות בינה", en: "AI personal assistants", caveHe: "עוזרים שבאים כשמישהו שואל אותם", caveEn: "Helpers that come when someone asks" },
+    ai_training: { he: "סורקי אימון", en: "AI training crawlers", caveHe: "אורחים שלומדים מהאתר", caveEn: "Guests that learn from the site" },
+    ai_search: { he: "סורקי חיפוש חכם", en: "AI search crawlers", caveHe: "אורחים שמחפשים תשובות", caveEn: "Guests that look for answers" },
     search_engine: { he: "מנועי חיפוש", en: "Search engines", caveHe: "מנועי חיפוש רגילים", caveEn: "Regular search engines" },
-    seo_bot: { he: "בוטי SEO", en: "SEO bots", caveHe: "בודקי קישורים", caveEn: "Link checkers" },
+    seo_bot: { he: "בוטי קישורים", en: "SEO bots", caveHe: "בודקי קישורים", caveEn: "Link checkers" },
     other_bot: { he: "בוטים אחרים", en: "Other bots", caveHe: "אורחים אוטומטיים אחרים", caveEn: "Other automatic guests" },
     spoofed_browser: { he: "דפדפנים מזויפים או ישנים", en: "Spoofed or outdated browsers", caveHe: "מתחזים לדפדפן", caveEn: "Pretend browsers" },
     normal_browser: { he: "דפדפנים רגילים", en: "Normal browsers", caveHe: "אנשים עם דפדפן רגיל", caveEn: "People with a regular browser" },
@@ -46,15 +46,15 @@ export function sitesCopy(lang: ReportLang, mode: ReportMode) {
   if (he) {
     return {
       dashboardTitle: "האתרים שלי",
-      dashboardLead: "היסטוריית סריקות וניתוחי יומני CDN לכל אתר בבעלותכם.",
+      dashboardLead: "היסטוריית סריקות וניתוחי יומני שמירה לכל אתר בבעלותכם.",
       empty: "אין עדיין אתרים שמורים. הריצו סריקה, התחברו, ואז העלו יומן.",
       openSite: "פתח אתר",
-      uploadTitle: "העלאת יומני CDN",
-      uploadLead: "העלו ייצוא Cloudflare או חברו Analytics עם טוקן לקריאה בלבד.",
+      uploadTitle: "העלאת יומני שמירה",
+      uploadLead: "העלו ייצוא של יומני האתר, או חברו חיבור לקריאה בלבד.",
       screeningTitle: "תוצאת סינון האבטחה",
       analysisTitle: "ניתוח היומן",
       comparisonTitle: "השוואה לסריקה האחרונה",
-      connectTitle: "חיבור Cloudflare",
+      connectTitle: "חיבור שומר האתר",
       caveman: false,
     };
   }
